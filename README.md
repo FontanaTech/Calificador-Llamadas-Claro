@@ -1,0 +1,70 @@
+# Calificador de Llamadas Claro
+
+Programa de escritorio para Windows que califica las llamadas de cobranza de la campaña Claro contra la rúbrica de **12 infaltables**.
+
+1. Se descargan las grabaciones desde Control Next.
+2. Se arrastran al programa: cada una se transcribe con **Groq (Whisper large-v3)** y se califica con un modelo de lenguaje de Groq.
+3. El programa muestra **Apta / No apta**, cuántos infaltables cumplió, **cuáles faltaron** y la frase exacta de la llamada que respalda cada punto (con su minuto, que se puede escuchar con un clic).
+4. El reporte se descarga en **PDF** o **Excel** en la carpeta configurada. Con varias llamadas, "Excel de todas" genera un consolidado.
+
+## Instalar
+
+Descargue el último `Calificador-Llamadas-Claro-Setup-x.y.z.exe` desde [Releases](../../releases/latest) y ejecútelo. Windows puede mostrar "Windows protegió su PC" porque el instalador no tiene firma digital: pulse **Más información → Ejecutar de todas formas**.
+
+La primera vez el programa pide:
+- **Nombre del supervisor** (aparece en los reportes).
+- **Clave de Groq**: se crea gratis en <https://console.groq.com/keys>. Se guarda cifrada con el usuario de Windows de ese equipo y nunca se sube a GitHub.
+- **Carpeta de reportes**: por defecto `Documentos\Calificaciones Claro`. Se puede cambiar cuando se quiera.
+- **Mínimo para ser apta** (por defecto 9 de 12) y **segundos máximos para contestar** (por defecto 4).
+
+Cada persona instala el programa en su equipo y tiene su propia configuración.
+
+## Rúbrica
+
+Definida en [`src/rubrica.js`](src/rubrica.js). Todos los puntos pesan igual.
+
+| # | Infaltable | Cómo se evalúa |
+|---|---|---|
+| 1 | Contestar rápidamente | Automático: segundos entre que el cliente contesta (o inicia la grabación) y la primera frase del asesor |
+| 2 | Saludo | Modelo de lenguaje |
+| 3 | Identificación (asesor y casa de cobro) | Modelo de lenguaje |
+| 4 | Política de calidad (grabación de la llamada) | Modelo de lenguaje |
+| 5 | Producto a cobrar (Hogar, Móvil, Equipos) | Modelo de lenguaje |
+| 6 | Referencia de pago y valor a pagar | Modelo de lenguaje |
+| 7 | Recordar la fecha de pago | Modelo de lenguaje |
+| 8 | Preguntar por qué medio realiza sus pagos | Modelo de lenguaje |
+| 9 | Medios de pago: autogestión | Modelo de lenguaje |
+| 10 | Dudas o inquietudes | Modelo de lenguaje |
+| 11 | Resumen de lo acordado | Modelo de lenguaje |
+| 12 | Despedida | Modelo de lenguaje |
+
+## Actualizaciones
+
+El programa revisa GitHub Releases al abrir y cada 4 horas. Si hay una versión nueva, la descarga sola y la instala al cerrar (o con el botón "Reiniciar ahora").
+
+Para publicar una versión nueva:
+
+```bash
+npm version patch        # sube la versión en package.json y crea la etiqueta vX.Y.Z
+git push --follow-tags   # GitHub Actions construye el instalador y lo publica en Releases
+```
+
+## Desarrollo
+
+```bash
+npm install
+npm start      # abre el programa
+npm test       # pruebas
+npm run dist   # construye el instalador en dist/ sin publicarlo
+```
+
+Estructura:
+- `src/main.js`: ventana, configuración, análisis, reportes y actualizaciones.
+- `src/groq.js`: transcripción y calificación con la API de Groq.
+- `src/calificacion.js`: arma el resultado final (puntaje, apta, faltantes).
+- `src/reportes.js`: PDF y Excel.
+- `renderer/`: la pantalla. `audio.js` convierte el audio a WAV mono 16 kHz y lo parte en trozos de 10 minutos para respetar el límite de 25 MB de Groq.
+
+## Límites del plan gratuito de Groq
+
+Consulte los límites vigentes en <https://console.groq.com/settings/limits>. La transcripción permite varias horas de audio al día; la calificación consume tokens del modelo de lenguaje (por defecto `openai/gpt-oss-120b`, configurable en Configuración → Avanzado).

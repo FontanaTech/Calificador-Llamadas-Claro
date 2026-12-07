@@ -1,0 +1,43 @@
+{
+  "name": "calificador-llamadas-claro",
+  "productName": "Calificador de Llamadas Claro",
+  "version": "0.1.0",
+  "description": "Transcribe grabaciones de la campaña Claro con Groq y las califica contra la rúbrica de infaltables.",
+  "main": "src/main.js",
+  "author": "FontanaTech",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "exceljs": "4.4.0"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.fontanatech.calificadorclaro",
+    "productName": "Calificador de Llamadas Claro",
+    "directories": { "output": "dist" },
+    "files": ["src/**/*", "renderer/**/*", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.png",
+      "artifactName": "Calificador-Llamadas-Claro-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Calificador Claro"
+    },
+    "publish": [{ "provider": "github", "owner": "FontanaTech", "repo": "Calificador-Llamadas-Claro" }]
+  }
+}

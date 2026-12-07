@@ -1,0 +1,64 @@
+// Configuración de cada equipo: se guarda en la carpeta de datos del usuario de Windows.
+// La clave de Groq se guarda cifrada con el sistema de Windows (safeStorage).
+const { app, safeStorage } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { UMBRAL_APTA_DEFECTO, SEGUNDOS_RESPUESTA_DEFECTO } = require('./rubrica');
+const { MODELO_EVALUACION_DEFECTO } = require('./groq');
+
+const archivo = () => path.join(app.getPath('userData'), 'configuracion.json');
+
+const DEFECTO = () => ({
+  supervisor: '',
+  carpeta: path.join(app.getPath('documents'), 'Calificaciones Claro'),
+  umbral: UMBRAL_APTA_DEFECTO,
+  segundosMax: SEGUNDOS_RESPUESTA_DEFECTO,
+  modelo: MODELO_EVALUACION_DEFECTO,
+  claveCifrada: ''
+});
+
+function leer() {
+  try {
+    return { ...DEFECTO(), ...JSON.parse(fs.readFileSync(archivo(), 'utf8')) };
+  } catch {
+    return DEFECTO();
+  }
+}
+
+function escribir(datos) {
+  fs.mkdirSync(path.dirname(archivo()), { recursive: true });
+  fs.writeFileSync(archivo(), JSON.stringify(datos, null, 2));
+}
+
+function clave() {
+  const c = leer().claveCifrada;
+  if (!c) return '';
+  try {
+    return safeStorage.decryptString(Buffer.from(c, 'base64'));
+  } catch {
+    return '';
+  }
+}
+
+// Lo que ve la pantalla: nunca incluye la clave, solo si existe.
+function publica() {
+  const { claveCifrada, ...resto } = leer();
+  return { ...resto, tieneClave: !!clave() };
+}
+
+function guardar(cambios) {
+  const actual = leer();
+  const nuevo = { ...actual };
+  for (const k of ['supervisor', 'carpeta', 'modelo']) if (typeof cambios[k] === 'string') nuevo[k] = cambios[k].trim();
+  if (Number.isInteger(cambios.umbral) && cambios.umbral >= 1 && cambios.umbral <= 12) nuevo.umbral = cambios.umbral;
+  if (typeof cambios.segundosMax === 'number' && cambios.segundosMax > 0 && cambios.segundosMax <= 30) nuevo.segundosMax = cambios.segundosMax;
+  if (typeof cambios.clave === 'string' && cambios.clave.trim()) {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows no permite cifrar la clave en este equipo.');
+    nuevo.claveCifrada = safeStorage.encryptString(cambios.clave.trim()).toString('base64');
+  }
+  if (!nuevo.modelo) nuevo.modelo = MODELO_EVALUACION_DEFECTO;
+  escribir(nuevo);
+  return publica();
+}
+
+module.exports = { leer, clave, publica, guardar };

@@ -1,0 +1,118 @@
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const path = require('path');
+const fs = require('fs/promises');
+const config = require('./config');
+const groq = require('./groq');
+const { calificar } = require('./calificacion');
+const reportes = require('./reportes');
+
+let ventana;
+
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => {
+  if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); }
+});
+
+function crearVentana() {
+  ventana = new BrowserWindow({
+    width: 1180,
+    height: 800,
+    minWidth: 820,
+    minHeight: 560,
+    title: 'Calificador de Llamadas Claro',
+    backgroundColor: '#ffffff',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  ventana.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  ventana.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  ventana.webContents.on('will-navigate', e => e.preventDefault());
+}
+
+app.whenReady().then(() => {
+  crearVentana();
+  iniciarActualizaciones();
+});
+app.on('window-all-closed', () => app.quit());
+
+// ---------- Configuración ----------
+ipcMain.handle('config:leer', () => ({ ...config.publica(), version: app.getVersion() }));
+ipcMain.handle('config:guardar', (_e, cambios) => config.guardar(cambios || {}));
+ipcMain.handle('config:elegirCarpeta', async () => {
+  const r = await dialog.showOpenDialog(ventana, {
+    title: 'Carpeta donde se guardan los reportes',
+    defaultPath: config.leer().carpeta,
+    properties: ['openDirectory', 'createDirectory']
+  });
+  return r.canceled ? null : r.filePaths[0];
+});
+ipcMain.handle('config:abrirCarpeta', async () => {
+  const carpeta = config.leer().carpeta;
+  await fs.mkdir(carpeta, { recursive: true });
+  return shell.openPath(carpeta);
+});
+ipcMain.handle('config:probarClave', async (_e, clave) => {
+  try {
+    await groq.probarClave((clave || '').trim() || config.clave());
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+// ---------- Análisis ----------
+ipcMain.handle('analizar', async (e, { id, archivo, duracion, partes }) => {
+  const clave = config.clave();
+  if (!clave) throw new Error('Falta la clave de Groq. Agréguela en Configuración.');
+  const cfg = config.leer();
+  const avisar = (etapa, extra = {}) => e.sender.send('progreso', { id, etapa, ...extra });
+
+  avisar('transcribiendo', { parte: 0, partes: partes.length });
+  const transcripcion = await groq.transcribir(
+    clave,
+    partes.map(p => ({ ...p, datos: Buffer.from(p.datos) })),
+    (i, n) => avisar('transcribiendo', { parte: i + 1, partes: n })
+  );
+  if (!transcripcion.segmentos.length) throw new Error('No se escuchó ninguna voz en la grabación.');
+
+  avisar('calificando');
+  const evaluacion = await groq.evaluar(clave, transcripcion.segmentos, cfg.modelo);
+  return calificar({ archivo, duracion, transcripcion, evaluacion, umbral: cfg.umbral, segundosMax: cfg.segundosMax });
+});
+
+// ---------- Reportes ----------
+ipcMain.handle('reporte:guardar', async (_e, { resultados, formato }) => {
+  const cfg = config.leer();
+  await fs.mkdir(cfg.carpeta, { recursive: true });
+  if (formato === 'pdf') {
+    const rutas = [];
+    for (const r of resultados) rutas.push(await reportes.guardarPDF(BrowserWindow, r, cfg.carpeta, cfg.supervisor));
+    return rutas;
+  }
+  return [await reportes.guardarExcel(resultados, cfg.carpeta, cfg.supervisor)];
+});
+ipcMain.handle('reporte:mostrar', (_e, ruta) => shell.showItemInFolder(ruta));
+ipcMain.handle('reporte:abrir', (_e, ruta) => shell.openPath(ruta));
+
+// ---------- Actualizaciones automáticas desde GitHub ----------
+function iniciarActualizaciones() {
+  if (!app.isPackaged) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  const enviar = (estado, extra = {}) => ventana && ventana.webContents.send('actualizacion', { estado, ...extra });
+  autoUpdater.on('update-available', i => enviar('descargando', { version: i.version }));
+  autoUpdater.on('update-downloaded', i => enviar('lista', { version: i.version }));
+  autoUpdater.on('error', () => enviar('error'));
+  autoUpdater.checkForUpdates().catch(() => {});
+  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
+  ipcMain.handle('actualizacion:instalar', () => autoUpdater.quitAndInstall());
+}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src 'self' data:">
+<title>Calificador de Llamadas Claro</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca">
+    <span class="punto"></span>
+    <div>
+      <h1>Calificador de llamadas</h1>
+      <div class="sub">Campaña Claro · <span id="quien">sin supervisor</span></div>
+    </div>
+  </div>
+  <div class="acciones">
+    <button id="btnCarpeta" class="sec">Abrir carpeta de reportes</button>
+    <button id="btnConfig" class="sec">Configuración</button>
+  </div>
+</header>
+
+<div id="avisoAct" class="aviso" hidden></div>
+
+<main class="cuerpo">
+  <section class="cola">
+    <label id="zona" class="zona" tabindex="0">
+      <input id="entrada" type="file" multiple accept="audio/*,video/mp4,.wav,.mp3,.ogg,.m4a,.flac,.webm,.mp4,.gsm">
+      <strong>Arrastre aquí las grabaciones</strong>
+      <span>o haga clic para elegirlas. WAV, MP3, OGG, M4A, FLAC.</span>
+    </label>
+    <div class="cabCola">
+      <h2>Llamadas</h2>
+      <button id="btnExcelTodas" class="sec peq" hidden>Excel de todas</button>
+    </div>
+    <ul id="lista" class="lista"></ul>
+    <p id="vacia" class="vacia">Aún no hay llamadas. Descargue las grabaciones desde Control Next y arrástrelas aquí.</p>
+  </section>
+
+  <section id="detalle" class="detalle">
+    <div class="inicio">
+      <h2>Cómo funciona</h2>
+      <ol>
+        <li>Descargue de Control Next las llamadas que quiere revisar.</li>
+        <li>Arrástrelas a la izquierda. Se transcriben y califican solas, una por una.</li>
+        <li>Abra cada llamada para ver qué infaltables cumplió, cuáles faltaron y la frase exacta de la llamada.</li>
+        <li>Pulse <b>Descargar</b> para guardar el reporte en PDF o Excel en su carpeta.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgConfig" class="dlg">
+  <form id="formConfig" method="dialog">
+    <h2>Configuración de este equipo</h2>
+    <label>Nombre del supervisor
+      <input id="cfgSupervisor" autocomplete="off" placeholder="Nombre que aparece en los reportes">
+    </label>
+    <label>Clave de Groq
+      <div class="fila">
+        <input id="cfgClave" type="password" autocomplete="off" placeholder="gsk_…">
+        <button type="button" id="btnProbar" class="sec">Probar</button>
+      </div>
+      <small id="estadoClave"></small>
+    </label>
+    <label>Carpeta de reportes
+      <div class="fila">
+        <input id="cfgCarpeta" readonly>
+        <button type="button" id="btnElegir" class="sec">Cambiar</button>
+      </div>
+    </label>
+    <div class="dos">
+      <label>Mínimo para ser apta
+        <select id="cfgUmbral"></select>
+      </label>
+      <label>Contestar en máximo (segundos)
+        <input id="cfgSegundos" type="number" min="1" max="30" step="0.5">
+      </label>
+    </div>
+    <details>
+      <summary>Avanzado</summary>
+      <label>Modelo de calificación (Groq)
+        <input id="cfgModelo" autocomplete="off">
+      </label>
+    </details>
+    <p id="errConfig" class="error" hidden></p>
+    <div class="pie">
+      <span class="version" id="version"></span>
+      <button type="button" id="btnCancelar" class="sec">Cancelar</button>
+      <button type="submit" id="btnGuardar">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgDescargar" class="dlg peq">
+  <form method="dialog">
+    <h2>Descargar reporte</h2>
+    <p id="txtDescargar">¿En qué formato lo guardamos?</p>
+    <div class="formatos">
+      <button value="pdf" class="formato"><b>PDF</b><span>Para enviar o imprimir</span></button>
+      <button value="xlsx" class="formato"><b>Excel</b><span>Para consolidar y filtrar</span></button>
+    </div>
+    <div class="pie"><button value="" class="sec">Cancelar</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

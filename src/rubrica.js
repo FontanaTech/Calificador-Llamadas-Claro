@@ -1,0 +1,74 @@
+// Rúbrica de infaltables de la llamada Claro (cobranza).
+// Para cambiar un criterio, edite su texto aquí: la evaluación y los reportes se generan desde esta lista.
+
+const CRITERIOS = [
+  {
+    id: 'contestar_rapido',
+    nombre: 'Contestar rápidamente',
+    descripcion:
+      'El asesor toma la palabra sin demora: se mide en segundos desde que el cliente contesta (o desde el inicio de la grabación si el asesor habla primero).',
+    automatico: true
+  },
+  {
+    id: 'saludo',
+    nombre: 'Saludo',
+    descripcion: 'El asesor saluda de forma cordial (buenos días/tardes/noches, saludo al cliente por su nombre si lo conoce).'
+  },
+  {
+    id: 'identificacion',
+    nombre: 'Identificación (asesor y casa de cobro)',
+    descripcion:
+      'El asesor dice su nombre Y el nombre de la casa de cobro o empresa desde la que llama en representación de Claro. Si solo dice uno de los dos, no cumple.'
+  },
+  {
+    id: 'politica_calidad',
+    nombre: 'Política de calidad (grabación de la llamada)',
+    descripcion: 'El asesor informa que la llamada está siendo grabada o monitoreada por calidad.'
+  },
+  {
+    id: 'producto',
+    nombre: 'Producto a cobrar (Hogar, Móvil, Equipos)',
+    descripcion: 'El asesor indica qué producto o servicio de Claro tiene la obligación pendiente: Hogar, Móvil o Equipos.'
+  },
+  {
+    id: 'referencia_valor',
+    nombre: 'Referencia de pago y valor a pagar',
+    descripcion: 'El asesor informa el valor a pagar y la referencia de pago (número de cuenta, referencia o factura).'
+  },
+  {
+    id: 'fecha_pago',
+    nombre: 'Recordar la fecha de pago',
+    descripcion: 'El asesor recuerda o acuerda una fecha concreta de pago.'
+  },
+  {
+    id: 'pregunta_medio',
+    nombre: 'Preguntar: ¿Por qué medio realiza sus pagos?',
+    descripcion: 'El asesor pregunta al cliente por cuál medio o canal suele realizar o realizará el pago.'
+  },
+  {
+    id: 'autogestion',
+    nombre: 'Medios de pago: autogestión',
+    descripcion:
+      'El asesor ofrece o explica los medios de pago de autogestión (app Mi Claro, página web, PSE, corresponsales, puntos de pago, etc.).'
+  },
+  {
+    id: 'dudas',
+    nombre: 'Dudas o inquietudes',
+    descripcion: 'El asesor pregunta si el cliente tiene dudas o inquietudes adicionales.'
+  },
+  {
+    id: 'resumen',
+    nombre: 'Resumen de lo acordado',
+    descripcion: 'Antes de cerrar, el asesor resume lo acordado (valor, fecha y/o medio de pago).'
+  },
+  {
+    id: 'despedida',
+    nombre: 'Despedida',
+    descripcion: 'El asesor se despide de forma cordial y cierra la llamada.'
+  }
+];
+
+const UMBRAL_APTA_DEFECTO = 9; // puntos de 12
+const SEGUNDOS_RESPUESTA_DEFECTO = 4;
+
+module.exports = { CRITERIOS, UMBRAL_APTA_DEFECTO, SEGUNDOS_RESPUESTA_DEFECTO };

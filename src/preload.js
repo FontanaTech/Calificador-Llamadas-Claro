@@ -1,0 +1,16 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  leerConfig: () => ipcRenderer.invoke('config:leer'),
+  guardarConfig: cambios => ipcRenderer.invoke('config:guardar', cambios),
+  elegirCarpeta: () => ipcRenderer.invoke('config:elegirCarpeta'),
+  abrirCarpeta: () => ipcRenderer.invoke('config:abrirCarpeta'),
+  probarClave: clave => ipcRenderer.invoke('config:probarClave', clave),
+  analizar: datos => ipcRenderer.invoke('analizar', datos),
+  guardarReporte: (resultados, formato) => ipcRenderer.invoke('reporte:guardar', { resultados, formato }),
+  mostrarReporte: ruta => ipcRenderer.invoke('reporte:mostrar', ruta),
+  abrirReporte: ruta => ipcRenderer.invoke('reporte:abrir', ruta),
+  instalarActualizacion: () => ipcRenderer.invoke('actualizacion:instalar'),
+  alProgreso: fn => ipcRenderer.on('progreso', (_e, d) => fn(d)),
+  alActualizar: fn => ipcRenderer.on('actualizacion', (_e, d) => fn(d))
+});
