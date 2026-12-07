@@ -1,5 +1,7 @@
 # Calificador de Llamadas Claro
 
+Herramienta de Elite BPO. Usa los colores de la marca (negro, amarillo y blanco) con modo claro, oscuro o el del sistema (botón "Tema" arriba).
+
 Programa de escritorio para Windows que califica las llamadas de cobranza de la campaña Claro contra la rúbrica de **12 infaltables**.
 
 1. Se descargan las grabaciones desde Control Next.

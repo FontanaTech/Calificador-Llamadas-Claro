@@ -4,18 +4,20 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src 'self' data:">
 <title>Calificador de Llamadas Claro</title>
+<script src="tema-inicial.js"></script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="barra">
   <div class="marca">
-    <span class="punto"></span>
+    <img class="logo" src="img/emblema-oscuro.png" alt="Elite BPO">
     <div>
       <h1>Calificador de llamadas</h1>
-      <div class="sub">Campaña Claro · <span id="quien">sin supervisor</span></div>
+      <div class="sub"><b>Elite BPO</b> · Campaña Claro · <span id="quien">sin supervisor</span></div>
     </div>
   </div>
   <div class="acciones">
+    <button id="btnTema" class="sec tema" title="Cambiar entre modo claro, oscuro o el del sistema">Tema: sistema</button>
     <button id="btnCarpeta" class="sec">Abrir carpeta de reportes</button>
     <button id="btnConfig" class="sec">Configuración</button>
   </div>
@@ -110,6 +112,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
+<script src="tema.js"></script>
 <script src="audio.js"></script>
 <script src="app.js"></script>
 </body>

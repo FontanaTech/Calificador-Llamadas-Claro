@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   mostrarReporte: ruta => ipcRenderer.invoke('reporte:mostrar', ruta),
   abrirReporte: ruta => ipcRenderer.invoke('reporte:abrir', ruta),
   abrirAudio: archivo => ipcRenderer.invoke('audio:abrir', webUtils.getPathForFile(archivo)),
+  tema: t => ipcRenderer.invoke('tema', t),
   instalarActualizacion: () => ipcRenderer.invoke('actualizacion:instalar'),
   alProgreso: fn => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   alActualizar: fn => ipcRenderer.on('actualizacion', (_e, d) => fn(d))

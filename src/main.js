@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
 const config = require('./config');
@@ -20,7 +20,8 @@ function crearVentana() {
     minWidth: 820,
     minHeight: 560,
     title: 'Calificador de Llamadas Claro',
-    backgroundColor: '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e0e0e' : '#ffffff',
+    icon: path.join(__dirname, '..', 'renderer', 'img', 'icono.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -42,6 +43,11 @@ app.whenReady().then(() => {
   iniciarActualizaciones();
 });
 app.on('window-all-closed', () => app.quit());
+
+// ---------- Tema (claro / oscuro / sistema) ----------
+ipcMain.handle('tema', (_e, t) => {
+  nativeTheme.themeSource = ['light', 'dark'].includes(t) ? t : 'system';
+});
 
 // ---------- Configuración ----------
 ipcMain.handle('config:leer', () => ({ ...config.publica(), version: app.getVersion() }));
