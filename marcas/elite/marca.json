@@ -1,0 +1,20 @@
+{
+  "id": "elite",
+  "nombre": "Elite BPO",
+  "appId": "com.fontanatech.calificadorclaro",
+  "productName": "Calificador de Llamadas Claro",
+  "artifactName": "Calificador-Elite-BPO-Setup-${version}.${ext}",
+  "shortcutName": "Calificador Claro",
+  "colores": {
+    "acento": "#fcc200",
+    "acentoTinta": "#0b0b0b",
+    "acentoSuave": "light-dark(#fff5d1,#2b2306)",
+    "enlace": "light-dark(#8a6a00,#fcc200)",
+    "barra": "#0b0b0b",
+    "barraTinta": "#ffffff",
+    "barraSuave": "#bdbdbd",
+    "barraLinea": "#3a3a3a",
+    "logoFondo": "transparent",
+    "barraAcento": "#fcc200"
+  }
+}

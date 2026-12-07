@@ -14,6 +14,8 @@
   async function cargarConfig() {
     cfg = await window.api.leerConfig();
     $('#quien').textContent = cfg.supervisor || 'sin supervisor';
+    $('#nombreMarca').textContent = cfg.marca?.nombre || '';
+    document.title = `Calificador de llamadas · ${cfg.marca?.nombre || 'Claro'}`;
     $('#version').textContent = `Versión ${cfg.version}`;
     if (!cfg.tieneClave) abrirConfig();
   }

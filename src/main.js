@@ -8,6 +8,11 @@ const reportes = require('./reportes');
 
 let ventana;
 
+// Empresa de este instalador (Elite BPO, Contact Finanzas…): la deja scripts/preparar-marca.js.
+const MARCA = (() => {
+  try { return require('../renderer/marca/marca.json'); } catch { return { id: 'elite', nombre: 'Elite BPO' }; }
+})();
+
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => {
   if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); }
@@ -19,9 +24,9 @@ function crearVentana() {
     height: 800,
     minWidth: 820,
     minHeight: 560,
-    title: 'Calificador de Llamadas Claro',
+    title: `Calificador de llamadas · ${MARCA.nombre}`,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e0e0e' : '#ffffff',
-    icon: path.join(__dirname, '..', 'renderer', 'img', 'icono.png'),
+    icon: path.join(__dirname, '..', 'renderer', 'marca', 'icono.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -50,7 +55,7 @@ ipcMain.handle('tema', (_e, t) => {
 });
 
 // ---------- Configuración ----------
-ipcMain.handle('config:leer', () => ({ ...config.publica(), version: app.getVersion() }));
+ipcMain.handle('config:leer', () => ({ ...config.publica(), version: app.getVersion(), marca: MARCA }));
 ipcMain.handle('config:guardar', (_e, cambios) => config.guardar(cambios || {}));
 ipcMain.handle('config:elegirCarpeta', async () => {
   const r = await dialog.showOpenDialog(ventana, {
@@ -100,7 +105,7 @@ ipcMain.handle('reporte:guardar', async (_e, { resultados, formato }) => {
   await fs.mkdir(cfg.carpeta, { recursive: true });
   if (formato === 'pdf') {
     const rutas = [];
-    for (const r of resultados) rutas.push(await reportes.guardarPDF(BrowserWindow, r, cfg.carpeta, cfg.supervisor));
+    for (const r of resultados) rutas.push(await reportes.guardarPDF(BrowserWindow, r, cfg.carpeta, cfg.supervisor, MARCA));
     return rutas;
   }
   return [await reportes.guardarExcel(resultados, cfg.carpeta, cfg.supervisor)];
@@ -113,6 +118,9 @@ ipcMain.handle('audio:abrir', (_e, ruta) => (ruta ? shell.openPath(ruta) : 'Sin 
 function iniciarActualizaciones() {
   if (!app.isPackaged) return;
   const { autoUpdater } = require('electron-updater');
+  // Versiones 0.1–0.2 (solo Elite) se actualizan con latest.yml; desde 0.3 cada marca usa su archivo (elite.yml, contact.yml).
+  autoUpdater.channel = MARCA.id;
+  autoUpdater.allowDowngrade = false;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   const enviar = (estado, extra = {}) => ventana && ventana.webContents.send('actualizacion', { estado, ...extra });

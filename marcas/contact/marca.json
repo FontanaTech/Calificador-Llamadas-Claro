@@ -1,0 +1,20 @@
+{
+  "id": "contact",
+  "nombre": "Contact Finanzas",
+  "appId": "com.fontanatech.calificadorclaro.contact",
+  "productName": "Calificador Contact Finanzas",
+  "artifactName": "Calificador-Contact-Finanzas-Setup-${version}.${ext}",
+  "shortcutName": "Calificador Contact Finanzas",
+  "colores": {
+    "acento": "#de0d10",
+    "acentoTinta": "#ffffff",
+    "acentoSuave": "light-dark(#fde8e8,#3a1214)",
+    "enlace": "light-dark(#b0080b,#ff7a7a)",
+    "barra": "#26272b",
+    "barraTinta": "#ffffff",
+    "barraSuave": "#c4c4c8",
+    "barraLinea": "#45464c",
+    "logoFondo": "#ffffff",
+    "barraAcento": "#ff6466"
+  }
+}

@@ -29,7 +29,7 @@ jobs:
           v=$(node -p "require('./package.json').version")
           echo "version=$v" >> "$GITHUB_OUTPUT"
           activos=$(gh release view "v$v" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)
-          if echo "$activos" | grep -qx latest.yml; then
+          if echo "$activos" | grep -qx contact.yml; then
             echo "publicada=si" >> "$GITHUB_OUTPUT"
             echo "La versión v$v ya existe; no se vuelve a publicar."
           else
@@ -48,9 +48,12 @@ jobs:
         if: steps.version.outputs.publicada == 'no'
       - run: npm test
         if: steps.version.outputs.publicada == 'no'
-      - name: Construir instalador
+      - name: Construir instalador de Elite BPO
         if: steps.version.outputs.publicada == 'no'
-        run: npm run dist
+        run: node scripts/construir.js elite
+      - name: Construir instalador de Contact Finanzas
+        if: steps.version.outputs.publicada == 'no'
+        run: node scripts/construir.js contact
       - name: Publicar en Releases
         if: steps.version.outputs.publicada == 'no'
         shell: bash
@@ -58,6 +61,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           v=${{ steps.version.outputs.version }}
+          # latest.yml = copia de elite.yml, para que los equipos con la versión 0.2 o anterior (solo Elite) se actualicen.
+          cp dist/elite/elite.yml dist/elite/latest.yml
           gh release create "v$v" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Versión $v" --notes "Instalador para Windows del Calificador de Llamadas Claro, versión $v." \
-            dist/*.exe dist/*.blockmap dist/latest.yml
+            --title "Versión $v" \
+            --notes "Instaladores para Windows, versión $v. Elite BPO: Calificador-Elite-BPO-Setup-$v.exe · Contact Finanzas: Calificador-Contact-Finanzas-Setup-$v.exe" \
+            dist/elite/*.exe dist/elite/*.blockmap dist/elite/elite.yml dist/elite/latest.yml \
+            dist/contact/*.exe dist/contact/*.blockmap dist/contact/contact.yml

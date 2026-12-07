@@ -1,6 +1,8 @@
 # Calificador de Llamadas Claro
 
-Herramienta de Elite BPO. Usa los colores de la marca (negro, amarillo y blanco) con modo claro, oscuro o el del sistema (botón "Tema" arriba).
+Hay un instalador por empresa, con su nombre, ícono, logo y colores: **Elite BPO** y **Contact Finanzas**. Por dentro es el mismo programa, así que toda corrección llega a ambos. Modo claro, oscuro o el del sistema (botón "Tema" arriba).
+
+Las marcas están en `marcas/<id>/` (`marca.json` con nombre y colores, `logo-barra.png`, `icono.png`). Para agregar otra empresa, copie una carpeta, cambie esos archivos (un `appId` y `productName` nuevos) y agréguela en `.github/workflows/release.yml`.
 
 Programa de escritorio para Windows que califica las llamadas de cobranza de la campaña Claro contra la rúbrica de **12 infaltables**.
 
@@ -12,7 +14,7 @@ Programa de escritorio para Windows que califica las llamadas de cobranza de la 
 
 ## Instalar
 
-Descargue el último `Calificador-Llamadas-Claro-Setup-x.y.z.exe` desde [Releases](../../releases/latest) y ejecútelo. Windows puede mostrar "Windows protegió su PC" porque el instalador no tiene firma digital: pulse **Más información → Ejecutar de todas formas**.
+Descargue desde [Releases](../../releases/latest) el instalador de su empresa: `Calificador-Elite-BPO-Setup-x.y.z.exe` o `Calificador-Contact-Finanzas-Setup-x.y.z.exe` y ejecútelo. Windows puede mostrar "Windows protegió su PC" porque el instalador no tiene firma digital: pulse **Más información → Ejecutar de todas formas**.
 
 La primera vez el programa pide:
 - **Nombre del supervisor** (aparece en los reportes).
@@ -58,7 +60,8 @@ GitHub Actions construye el instalador y lo publica en Releases como `v0.1.1`. S
 npm install
 npm start      # abre el programa
 npm test       # pruebas
-npm run dist   # construye el instalador en dist/ sin publicarlo
+npm run dist           # instalador de Elite BPO en dist/elite
+npm run dist:contact   # instalador de Contact Finanzas en dist/contact
 ```
 
 Estructura:

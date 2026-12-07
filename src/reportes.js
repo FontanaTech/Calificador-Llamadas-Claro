@@ -22,7 +22,8 @@ async function rutaLibre(carpeta, base, ext) {
   }
 }
 
-function htmlReporte(r, supervisor) {
+function htmlReporte(r, supervisor, marca = { nombre: '' }) {
+  const acento = /^#[0-9a-f]{6}$/i.test(marca.acento || '') ? marca.acento : '#fcc200';
   const filas = r.criterios
     .map(
       (c, i) => `<tr class="${c.cumple ? 'si' : 'no'}">
@@ -42,8 +43,8 @@ function htmlReporte(r, supervisor) {
   .obs{color:#555}.t{color:#777;font-variant-numeric:tabular-nums}h2{font-size:14px;margin:16px 0 6px}
   .falt{background:#fff1f2;border-radius:6px;padding:8px 12px}.falt ol{margin:6px 0 0;padding-left:20px}.falt li{margin:4px 0}.falt p{margin:4px 0 0}.trans p{margin:2px 0}
   </style></head><body>
-  <h1>Calificación de llamada · Campaña Claro</h1><div style="height:3px;width:64px;background:#fcc200;margin:6px 0 8px"></div>
-  <div class="sub">Elite BPO · Archivo: ${esc(r.archivo)} · Duración: ${mmss(r.duracion)} · Calificado: ${esc(fechaLocal(r.fecha))}${supervisor ? ` · Supervisor: ${esc(supervisor)}` : ''}${r.asesor ? ` · Asesor: ${esc(r.asesor)}` : ''}</div>
+  <h1>Calificación de llamada · Campaña Claro</h1><div style="height:3px;width:64px;background:${acento};margin:6px 0 8px"></div>
+  <div class="sub">${marca.nombre ? `${esc(marca.nombre)} · ` : ''}Archivo: ${esc(r.archivo)} · Duración: ${mmss(r.duracion)} · Calificado: ${esc(fechaLocal(r.fecha))}${supervisor ? ` · Supervisor: ${esc(supervisor)}` : ''}${r.asesor ? ` · Asesor: ${esc(r.asesor)}` : ''}</div>
   <div class="veredicto"><div class="v">${r.apta ? 'APTA' : 'NO APTA'}</div><div class="n">${r.cumplidos} de ${r.total} infaltables (${r.porcentaje} %) · mínimo para apta: ${r.umbral}</div></div>
   <div class="falt"><b>Faltas encontradas (${r.faltas.length})</b>
   ${r.faltas.length ? `<ol>${r.faltas.map(f => `<li>${esc(f.detalle)}</li>`).join('')}</ol>` : '<p>Ninguna. La llamada cumple todos los infaltables.</p>'}</div>
@@ -55,10 +56,10 @@ function htmlReporte(r, supervisor) {
   </body></html>`;
 }
 
-async function guardarPDF(BrowserWindow, r, carpeta, supervisor) {
+async function guardarPDF(BrowserWindow, r, carpeta, supervisor, marca) {
   const win = new BrowserWindow({ show: false, webPreferences: { javascript: false } });
   try {
-    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(htmlReporte(r, supervisor)));
+    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(htmlReporte(r, supervisor, marca)));
     const pdf = await win.webContents.printToPDF({ pageSize: 'Letter', printBackground: true });
     const ruta = await rutaLibre(carpeta, nombreBase(r), 'pdf');
     await fs.writeFile(ruta, pdf);
