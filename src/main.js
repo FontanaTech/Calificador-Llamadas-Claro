@@ -101,6 +101,7 @@ ipcMain.handle('reporte:guardar', async (_e, { resultados, formato }) => {
 });
 ipcMain.handle('reporte:mostrar', (_e, ruta) => shell.showItemInFolder(ruta));
 ipcMain.handle('reporte:abrir', (_e, ruta) => shell.openPath(ruta));
+ipcMain.handle('audio:abrir', (_e, ruta) => (ruta ? shell.openPath(ruta) : 'Sin ruta'));
 
 // ---------- Actualizaciones automáticas desde GitHub ----------
 function iniciarActualizaciones() {

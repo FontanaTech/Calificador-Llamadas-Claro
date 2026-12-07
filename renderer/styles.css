@@ -51,7 +51,17 @@ h2{font-size:16px;margin:0}
 .inicio{max-width:620px;margin:auto 0;padding:24px 0}.inicio ol{padding-left:20px;color:var(--suave)}.inicio li{margin:6px 0}
 .cabDet{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .cabDet h2{font-size:18px;word-break:break-all}
-audio{width:100%;max-width:720px}
+audio{display:none}
+.repro{position:sticky;top:-24px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;margin:0 -14px;background:var(--bg);border:1px solid var(--linea);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.rpBtn{min-height:36px;padding:6px 12px;font-variant-numeric:tabular-nums}
+#rpPlay{width:44px;padding:0;font-size:15px}
+.rpTiempo{font-variant-numeric:tabular-nums;color:var(--suave);font-size:14px;white-space:nowrap}
+.rpBarra{position:relative;flex:1 1 220px;height:12px;border-radius:99px;background:var(--panel);cursor:pointer;border:1px solid var(--linea)}
+.rpLleno{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--ink);opacity:.75;pointer-events:none}
+.rpMarca{position:absolute;top:50%;width:14px;height:14px;min-height:0;padding:0;margin:-7px 0 0 -7px;border-radius:50%;background:var(--rojo);border:2px solid var(--bg)}
+.rpMarca:hover{transform:scale(1.25)}
+.rpError{flex-basis:100%;font-size:13px;color:var(--rojo);display:flex;gap:8px;align-items:center}
+.trans p.sonando{background:var(--rojoSuave);border-radius:6px}
 .caja{padding:16px;border-radius:10px;background:var(--panel)}
 .espera{display:flex;gap:10px;align-items:center;color:var(--azul)}
 .error-caja{background:var(--rojoSuave)}.error-caja p{margin:6px 0 12px}

@@ -133,7 +133,10 @@
 
   function actualizar(ll) {
     pintarLista();
-    if (seleccionada === ll.id) pintarDetalle();
+    if (seleccionada !== ll.id) return;
+    // Mientras se procesa, solo cambia el texto de estado para no cortar el audio que se esté escuchando.
+    if (ll.estado === 'trabajando' && $('#txtEspera')) $('#txtEspera').textContent = `${ll.etapa}…`;
+    else pintarDetalle();
   }
 
   // ---------- Lista ----------
@@ -169,12 +172,14 @@
     const ll = llamadas.find(x => x.id === seleccionada);
     const d = $('#detalle');
     if (!ll) return;
-    const audio = `<audio id="reproductor" controls preload="metadata" src="${ll.url}"></audio>`;
+    const marcas = ll.estado === 'lista' ? ll.resultado.faltas.filter(f => f.tiempo != null) : [];
+    const audio = reproductorHTML(ll, marcas);
     if (ll.estado !== 'lista') {
       d.innerHTML = `<div class="cabDet"><h2>${esc(ll.nombre)}</h2></div>${audio}
         ${ll.estado === 'error'
           ? `<div class="caja error-caja"><b>No se pudo calificar.</b><p>${esc(ll.error)}</p><button id="btnReintentar">Reintentar</button></div>`
-          : `<div class="caja espera"><i class="giro"></i> ${esc(ll.estado === 'cola' ? 'En cola, esperando su turno' : ll.etapa)}…</div>`}`;
+          : `<div class="caja espera"><i class="giro"></i> <span id="txtEspera">${esc(ll.estado === 'cola' ? 'En cola, esperando su turno' : ll.etapa)}…</span></div>`}`;
+      iniciarReproductor(ll, marcas);
       $('#btnReintentar')?.addEventListener('click', () => { ll.estado = 'cola'; ll.error = null; actualizar(ll); procesar(); });
       return;
     }
@@ -186,12 +191,13 @@
         <td class="est">${c.cumple ? '✓ Cumple' : '✕ Falta'}</td>
         <td>${c.evidencia ? `<q>${esc(c.evidencia)}</q>` : ''}${c.tiempo != null ? ` <button class="t" data-t="${c.tiempo}">${mmss(c.tiempo)}</button>` : ''}</td></tr>`)
       .join('');
-    const trans = r.transcripcion.map(s => `<p><button class="t" data-t="${s.inicio}">${mmss(s.inicio)}</button> ${esc(s.texto)}</p>`).join('');
+    const trans = r.transcripcion.map(s => `<p data-i="${s.inicio}" data-f="${s.fin}"><button class="t" data-t="${s.inicio}">${mmss(s.inicio)}</button> ${esc(s.texto)}</p>`).join('');
     d.innerHTML = `
       <div class="cabDet">
         <h2>${esc(r.archivo)}</h2>
         <button id="btnDescargar">Descargar</button>
       </div>
+      ${audio}
       <div class="veredicto ${r.apta ? 'ok' : 'mal'}">
         <div class="grande">${r.apta ? 'APTA' : 'NO APTA'}</div>
         <div><div class="cuenta">${r.cumplidos} de ${r.total} infaltables</div>
@@ -204,21 +210,103 @@
           ? `<ol>${r.faltas.map(f => `<li>${f.tiempo != null ? `<button class="t" data-t="${f.tiempo}">${mmss(f.tiempo)}</button> ` : ''}${esc(f.detalle)}</li>`).join('')}</ol>`
           : '<p>Ninguna. La llamada cumple todos los infaltables.</p>'}
       </div>
-      ${audio}
       <table class="tabla"><thead><tr><th>#</th><th>Infaltable</th><th>Estado</th><th>Evidencia en la llamada</th></tr></thead><tbody>${filas}</tbody></table>
       <h3>Resumen</h3><p>${esc(r.resumen)}</p>
       ${r.recomendaciones.length ? `<h3>Recomendaciones para el asesor</h3><ul>${r.recomendaciones.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       <details class="trans"><summary>Ver transcripción completa</summary>${trans}</details>`;
     $('#btnDescargar').addEventListener('click', () => descargar([r], `Reporte de ${r.archivo}`));
+    iniciarReproductor(ll, marcas);
+  }
+
+  // ---------- Reproductor ----------
+  // Fijo arriba del resultado: permite escuchar toda la llamada y saltar a cada falta (marcas rojas en la línea de tiempo).
+  let velocidad = 1;
+  function reproductorHTML(ll, marcas) {
+    return `<div class="repro" id="repro">
+      <audio id="reproductor" preload="metadata" src="${ll.url}"></audio>
+      <button id="rpPlay" class="rpBtn" title="Reproducir o pausar (barra espaciadora)" aria-label="Reproducir">▶</button>
+      <button id="rpAtras" class="rpBtn sec" title="Atrás 5 segundos">−5 s</button>
+      <button id="rpAdelante" class="rpBtn sec" title="Adelante 5 segundos">+5 s</button>
+      <span class="rpTiempo"><span id="rpActual">0:00</span> / <span id="rpTotal">--:--</span></span>
+      <div id="rpBarra" class="rpBarra" role="slider" tabindex="0" aria-label="Posición de la llamada">
+        <span id="rpLleno" class="rpLleno"></span>
+        ${marcas.map((f, i) => `<button class="rpMarca" data-t="${f.tiempo}" data-pct="1" title="${esc(`${i + 1}. ${f.detalle}`)}"></button>`).join('')}
+      </div>
+      <button id="rpVel" class="rpBtn sec" title="Velocidad">${velocidad}x</button>
+      <span id="rpError" class="rpError" hidden></span>
+    </div>`;
+  }
+
+  function iniciarReproductor(ll, marcas) {
+    const a = $('#reproductor');
+    if (!a) return;
+    a.playbackRate = velocidad;
+    const total = () => (Number.isFinite(a.duration) ? a.duration : ll.resultado?.duracion || ll.resultado?.transcripcion.at(-1)?.fin || 0);
+    const pintarMarcas = () => {
+      const t = total();
+      document.querySelectorAll('.rpMarca').forEach(m => {
+        m.style.left = t ? `${Math.min(100, (Number(m.dataset.t) / t) * 100)}%` : '0%';
+      });
+      $('#rpTotal').textContent = t ? mmss(t) : '--:--';
+    };
+    const pintar = () => {
+      const t = total();
+      $('#rpActual').textContent = mmss(a.currentTime);
+      $('#rpLleno').style.width = t ? `${(a.currentTime / t) * 100}%` : '0%';
+      $('#rpPlay').textContent = a.paused ? '▶' : '❚❚';
+      $('#rpPlay').setAttribute('aria-label', a.paused ? 'Reproducir' : 'Pausar');
+      document.querySelectorAll('.trans p').forEach(p => p.classList.toggle('sonando', !a.paused && a.currentTime >= Number(p.dataset.i) && a.currentTime < Number(p.dataset.f)));
+    };
+    a.addEventListener('loadedmetadata', () => { pintarMarcas(); pintar(); });
+    a.addEventListener('timeupdate', pintar);
+    a.addEventListener('play', pintar);
+    a.addEventListener('pause', pintar);
+    a.addEventListener('error', () => {
+      const e = $('#rpError');
+      e.hidden = false;
+      e.innerHTML = 'Este formato no se puede reproducir aquí. <button class="sec peq" id="rpExterno">Abrir con el reproductor de Windows</button>';
+      $('#rpExterno').addEventListener('click', () => window.api.abrirAudio(ll.archivo));
+    });
+    pintarMarcas();
+    $('#rpPlay').addEventListener('click', () => (a.paused ? a.play().catch(() => {}) : a.pause()));
+    $('#rpAtras').addEventListener('click', () => { a.currentTime = Math.max(0, a.currentTime - 5); });
+    $('#rpAdelante').addEventListener('click', () => { a.currentTime = Math.min(total(), a.currentTime + 5); });
+    $('#rpVel').addEventListener('click', () => {
+      const v = [1, 1.25, 1.5, 2];
+      velocidad = v[(v.indexOf(velocidad) + 1) % v.length];
+      a.playbackRate = velocidad;
+      $('#rpVel').textContent = `${velocidad}x`;
+    });
+    const barra = $('#rpBarra');
+    barra.addEventListener('click', e => {
+      if (e.target.closest('.rpMarca')) return;
+      const r = barra.getBoundingClientRect();
+      a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total();
+    });
+    barra.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft') a.currentTime = Math.max(0, a.currentTime - 5);
+      if (e.key === 'ArrowRight') a.currentTime = Math.min(total(), a.currentTime + 5);
+    });
+  }
+
+  function irA(t) {
+    const a = $('#reproductor');
+    if (!a) return;
+    a.currentTime = Math.max(0, Number(t) - 1);
+    a.play().catch(() => {});
   }
 
   $('#detalle').addEventListener('click', e => {
-    const b = e.target.closest('button.t');
-    if (!b) return;
+    const b = e.target.closest('button.t, .rpMarca');
+    if (b) irA(b.dataset.t);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || e.target.closest('input, select, textarea, button, dialog')) return;
     const a = $('#reproductor');
     if (!a) return;
-    a.currentTime = Math.max(0, Number(b.dataset.t) - 0.5);
-    a.play().catch(() => {});
+    e.preventDefault();
+    a.paused ? a.play().catch(() => {}) : a.pause();
   });
 
   // ---------- Descargas ----------

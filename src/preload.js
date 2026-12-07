@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   leerConfig: () => ipcRenderer.invoke('config:leer'),
@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('api', {
   guardarReporte: (resultados, formato) => ipcRenderer.invoke('reporte:guardar', { resultados, formato }),
   mostrarReporte: ruta => ipcRenderer.invoke('reporte:mostrar', ruta),
   abrirReporte: ruta => ipcRenderer.invoke('reporte:abrir', ruta),
+  abrirAudio: archivo => ipcRenderer.invoke('audio:abrir', webUtils.getPathForFile(archivo)),
   instalarActualizacion: () => ipcRenderer.invoke('actualizacion:instalar'),
   alProgreso: fn => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   alActualizar: fn => ipcRenderer.on('actualizacion', (_e, d) => fn(d))
