@@ -44,10 +44,10 @@ El programa revisa GitHub Releases al abrir y cada 4 horas. Si hay una versión 
 
 Para publicar una versión nueva:
 
-```bash
-npm version patch        # sube la versión en package.json y crea la etiqueta vX.Y.Z
-git push --follow-tags   # GitHub Actions construye el instalador y lo publica en Releases
-```
+1. Suba el número de `version` en `package.json` (por ejemplo de 0.1.0 a 0.1.1).
+2. Suba ese cambio a la rama `main`.
+
+GitHub Actions construye el instalador y lo publica en Releases como `v0.1.1`. Si la versión ya existe, no hace nada.
 
 ## Desarrollo
 

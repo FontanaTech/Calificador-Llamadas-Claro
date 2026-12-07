@@ -1,8 +1,10 @@
 name: Publicar versión para Windows
 
+# Se publica una versión nueva cada vez que cambia "version" en package.json en la rama main.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
   workflow_dispatch:
 
 permissions:
@@ -13,13 +15,31 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Ver si esta versión ya fue publicada
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "publicada=si" >> "$GITHUB_OUTPUT"
+            echo "La versión v$v ya existe; no se vuelve a publicar."
+          else
+            echo "publicada=no" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
+        if: steps.version.outputs.publicada == 'no'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: steps.version.outputs.publicada == 'no'
       - run: npm test
+        if: steps.version.outputs.publicada == 'no'
       - name: Construir instalador y publicar en Releases
+        if: steps.version.outputs.publicada == 'no'
         run: npm run release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
