@@ -15,7 +15,7 @@ La primera vez el programa pide:
 - **Nombre del supervisor** (aparece en los reportes).
 - **Clave de Groq**: se crea gratis en <https://console.groq.com/keys>. Se guarda cifrada con el usuario de Windows de ese equipo y nunca se sube a GitHub.
 - **Carpeta de reportes**: por defecto `Documentos\Calificaciones Claro`. Se puede cambiar cuando se quiera.
-- **Mínimo para ser apta** (por defecto 12 de 12: calidad exige todos los infaltables) y **segundos máximos para contestar** (por defecto 4).
+- **Mínimo para ser apta** (por defecto 12 de 12: calidad exige todos los infaltables), **segundos para responder al "Aló"** (por defecto 4) y **pausa máxima durante la llamada** (por defecto 10).
 
 Cada persona instala el programa en su equipo y tiene su propia configuración.
 
@@ -25,7 +25,7 @@ Definida en [`src/rubrica.js`](src/rubrica.js). Todos los puntos pesan igual y, 
 
 | # | Infaltable | Cómo se evalúa |
 |---|---|---|
-| 1 | Contestar rápidamente | Automático: cada vez que el cliente comenta, pregunta o responde, se miden los segundos hasta que el asesor toma la palabra. Falla si alguna respuesta supera el máximo |
+| 1 | Contestar rápidamente | Automático: el asesor debe hablar máximo 4 s después del saludo del cliente ("Aló"); en el resto de la llamada no debe haber pausas de más de 10 s antes de responder al cliente (ambos configurables) |
 | 2 | Saludo | Modelo de lenguaje |
 | 3 | Identificación (asesor y casa de cobro) | Modelo de lenguaje |
 | 4 | Política de calidad (grabación de la llamada) | Modelo de lenguaje |

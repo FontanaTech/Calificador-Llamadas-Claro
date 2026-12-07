@@ -3,7 +3,7 @@
 const { app, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { UMBRAL_APTA_DEFECTO, SEGUNDOS_RESPUESTA_DEFECTO } = require('./rubrica');
+const { UMBRAL_APTA_DEFECTO, SEGUNDOS_RESPUESTA_DEFECTO, PAUSA_MAXIMA_DEFECTO } = require('./rubrica');
 const { MODELO_EVALUACION_DEFECTO } = require('./groq');
 
 const archivo = () => path.join(app.getPath('userData'), 'configuracion.json');
@@ -13,6 +13,7 @@ const DEFECTO = () => ({
   carpeta: path.join(app.getPath('documents'), 'Calificaciones Claro'),
   umbral: UMBRAL_APTA_DEFECTO,
   segundosMax: SEGUNDOS_RESPUESTA_DEFECTO,
+  pausaMax: PAUSA_MAXIMA_DEFECTO,
   modelo: MODELO_EVALUACION_DEFECTO,
   claveCifrada: ''
 });
@@ -62,6 +63,7 @@ function guardar(cambios) {
   const nuevo = { ...actual };
   for (const k of ['supervisor', 'carpeta', 'modelo']) if (typeof cambios[k] === 'string') nuevo[k] = cambios[k].trim();
   if (Number.isInteger(cambios.umbral) && cambios.umbral >= 1 && cambios.umbral <= 12) nuevo.umbral = cambios.umbral;
+  if (typeof cambios.pausaMax === 'number' && cambios.pausaMax > 0 && cambios.pausaMax <= 60) nuevo.pausaMax = cambios.pausaMax;
   if (typeof cambios.segundosMax === 'number' && cambios.segundosMax > 0 && cambios.segundosMax <= 30) nuevo.segundosMax = cambios.segundosMax;
   if (typeof cambios.clave === 'string' && cambios.clave.trim()) {
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows no permite cifrar la clave en este equipo.');

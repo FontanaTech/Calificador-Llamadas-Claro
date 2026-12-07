@@ -85,7 +85,7 @@ ipcMain.handle('analizar', async (e, { id, archivo, duracion, partes }) => {
 
   avisar('calificando');
   const evaluacion = await groq.evaluar(clave, transcripcion.segmentos, cfg.modelo);
-  return calificar({ archivo, duracion, transcripcion, evaluacion, umbral: cfg.umbral, segundosMax: cfg.segundosMax });
+  return calificar({ archivo, duracion, transcripcion, evaluacion, umbral: cfg.umbral, segundosMax: cfg.segundosMax, pausaMax: cfg.pausaMax });
 });
 
 // ---------- Reportes ----------

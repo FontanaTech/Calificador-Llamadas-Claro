@@ -79,8 +79,8 @@ async function guardarExcel(resultados, carpeta, supervisor) {
     { header: 'Resultado', key: 'resultado', width: 11 },
     { header: 'Cumplidos', key: 'cumplidos', width: 10 },
     { header: '%', key: 'porcentaje', width: 7 },
-    { header: 'Respuesta más lenta (s)', key: 'resp', width: 14 },
-    { header: 'Respuestas lentas', key: 'lentas', width: 12 },
+    { header: 'Respuesta al saludo (s)', key: 'resp', width: 14 },
+    { header: 'Pausas largas', key: 'lentas', width: 12 },
     { header: 'Puntos que faltaron', key: 'faltantes', width: 60 },
     ...resultados[0].criterios.map(c => ({ header: c.nombre, key: c.id, width: 14 }))
   ];
@@ -94,7 +94,7 @@ async function guardarExcel(resultados, carpeta, supervisor) {
       cumplidos: `${r.cumplidos}/${r.total}`,
       porcentaje: r.porcentaje,
       resp: r.tiempoRespuesta,
-      lentas: r.respuestasLentas,
+      lentas: r.pausasLargas,
       faltantes: r.faltantes.join(', ') || 'Ninguno'
     };
     for (const c of r.criterios) fila[c.id] = c.cumple ? 'Cumple' : 'Falta';

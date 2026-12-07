@@ -6,7 +6,7 @@ const CRITERIOS = [
     id: 'contestar_rapido',
     nombre: 'Contestar rápidamente',
     descripcion:
-      'Cada vez que el cliente hace un comentario, pregunta o respuesta, el asesor responde sin demora. Se mide en segundos desde que el cliente termina de hablar hasta que el asesor toma la palabra.',
+      'Después del saludo del cliente ("Aló") el asesor habla en máximo 4 segundos, y el resto de la llamada es fluida, sin pausas largas antes de responder al cliente.',
     automatico: true
   },
   {
@@ -69,6 +69,7 @@ const CRITERIOS = [
 ];
 
 const UMBRAL_APTA_DEFECTO = 12; // calidad: la llamada debe cumplir todos los infaltables
-const SEGUNDOS_RESPUESTA_DEFECTO = 4;
+const SEGUNDOS_RESPUESTA_DEFECTO = 4; // tras el saludo del cliente
+const PAUSA_MAXIMA_DEFECTO = 10; // resto de la llamada
 
-module.exports = { CRITERIOS, UMBRAL_APTA_DEFECTO, SEGUNDOS_RESPUESTA_DEFECTO };
+module.exports = { CRITERIOS, UMBRAL_APTA_DEFECTO, SEGUNDOS_RESPUESTA_DEFECTO, PAUSA_MAXIMA_DEFECTO };

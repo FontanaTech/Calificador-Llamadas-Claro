@@ -23,19 +23,25 @@ const llm = cumple => ({
 test('la rúbrica tiene los 12 infaltables', () => assert.strictEqual(CRITERIOS.length, 12));
 test('por defecto la llamada debe cumplir los 12', () => assert.strictEqual(require('../src/rubrica').UMBRAL_APTA_DEFECTO, 12));
 
-test('mide cada respuesta del asesor después de que habla el cliente', () => {
-  const r = tiemposRespuesta(segmentos, HABLANTES);
-  assert.deepStrictEqual(r.map(x => x.espera), [1.8, 1]);
+test('mide la respuesta al Aló y las pausas del resto de la llamada', () => {
+  const t = tiemposRespuesta(segmentos, HABLANTES);
+  assert.strictEqual(t.saludo.espera, 1.8);
+  assert.deepStrictEqual(t.respuestas.map(x => x.espera), [1]);
   assert.strictEqual(tiemposRespuesta(segmentos, []), null);
+  const asesorPrimero = tiemposRespuesta(segmentos, ['asesor', 'asesor', 'asesor', 'cliente', 'asesor']);
+  assert.strictEqual(asesorPrimero.saludo.espera, 0.5);
 });
 
-test('contestar rápido falla si alguna respuesta supera el máximo', () => {
-  const base = { archivo: 'a.wav', duracion: 60, transcripcion: { segmentos }, umbral: 9, segundosMax: 1.5 };
-  const r = calificar({ ...base, evaluacion: llm(() => true) });
-  const c = r.criterios.find(x => x.id === 'contestar_rapido');
-  assert.strictEqual(c.cumple, false);
-  assert.strictEqual(r.respuestasLentas, 1);
-  assert.strictEqual(r.tiempoRespuesta, 1.8);
+test('contestar rápido: 4 s tras el Aló y sin pausas largas después', () => {
+  const base = { archivo: 'a.wav', duracion: 60, transcripcion: { segmentos }, umbral: 12, evaluacion: llm(() => true) };
+  const crit = r => r.criterios.find(x => x.id === 'contestar_rapido');
+  assert.strictEqual(crit(calificar({ ...base, segundosMax: 4, pausaMax: 10 })).cumple, true);
+  const lentoSaludo = calificar({ ...base, segundosMax: 1.5, pausaMax: 10 });
+  assert.strictEqual(crit(lentoSaludo).cumple, false);
+  assert.strictEqual(lentoSaludo.tiempoRespuesta, 1.8);
+  const pausa = calificar({ ...base, segundosMax: 4, pausaMax: 0.5 });
+  assert.strictEqual(crit(pausa).cumple, false);
+  assert.strictEqual(pausa.pausasLargas, 1);
 });
 
 test('apta con 9 de 12 y lista siempre lo que faltó', () => {
@@ -46,7 +52,7 @@ test('apta con 9 de 12 y lista siempre lo que faltó', () => {
   assert.strictEqual(r9.faltantes.length, 3);
   const r8 = calificar({ ...base, evaluacion: llm(i => i < 7) });
   assert.strictEqual(r8.apta, false);
-  const lento = calificar({ ...base, segundosMax: 1, evaluacion: llm(() => true) });
+  const lento = calificar({ ...base, segundosMax: 1, pausaMax: 10, evaluacion: llm(() => true) });
   assert.deepStrictEqual(lento.faltantes, ['Contestar rápidamente']);
   assert.strictEqual(lento.apta, true);
 });

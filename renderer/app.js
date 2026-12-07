@@ -27,6 +27,7 @@
     $('#cfgUmbral').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1} de 12</option>`).join('');
     $('#cfgUmbral').value = String(cfg.umbral);
     $('#cfgSegundos').value = cfg.segundosMax;
+    $('#cfgPausa').value = cfg.pausaMax;
     $('#cfgModelo').value = cfg.modelo;
     $('#errConfig').hidden = true;
     $('#btnCancelar').hidden = !cfg.tieneClave;
@@ -62,6 +63,7 @@
         carpeta: $('#cfgCarpeta').value,
         umbral: Number($('#cfgUmbral').value),
         segundosMax: Number($('#cfgSegundos').value),
+        pausaMax: Number($('#cfgPausa').value),
         modelo: $('#cfgModelo').value
       });
       await cargarConfig();
