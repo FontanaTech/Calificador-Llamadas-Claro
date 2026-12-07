@@ -40,12 +40,13 @@ function htmlReporte(r, supervisor) {
   table{width:100%;border-collapse:collapse;margin-bottom:14px}td,th{border-bottom:1px solid #ddd;padding:6px;vertical-align:top;text-align:left}
   th{background:#f2f2f2}.est{font-weight:700;white-space:nowrap}.si .est{color:#1c7c3a}.no .est{color:#c8102e}
   .obs{color:#555}.t{color:#777;font-variant-numeric:tabular-nums}h2{font-size:14px;margin:16px 0 6px}
-  .falt{background:#fff1f2;border-radius:6px;padding:8px 12px}.trans p{margin:2px 0}
+  .falt{background:#fff1f2;border-radius:6px;padding:8px 12px}.falt ol{margin:6px 0 0;padding-left:20px}.falt li{margin:4px 0}.falt p{margin:4px 0 0}.trans p{margin:2px 0}
   </style></head><body>
   <h1>Calificación de llamada · Campaña Claro</h1>
   <div class="sub">Archivo: ${esc(r.archivo)} · Duración: ${mmss(r.duracion)} · Calificado: ${esc(fechaLocal(r.fecha))}${supervisor ? ` · Supervisor: ${esc(supervisor)}` : ''}${r.asesor ? ` · Asesor: ${esc(r.asesor)}` : ''}</div>
   <div class="veredicto"><div class="v">${r.apta ? 'APTA' : 'NO APTA'}</div><div class="n">${r.cumplidos} de ${r.total} infaltables (${r.porcentaje} %) · mínimo para apta: ${r.umbral}</div></div>
-  <div class="falt"><b>Puntos que faltaron:</b> ${r.faltantes.length ? esc(r.faltantes.join(', ')) : 'ninguno'}</div>
+  <div class="falt"><b>Faltas encontradas (${r.faltas.length})</b>
+  ${r.faltas.length ? `<ol>${r.faltas.map(f => `<li>${esc(f.detalle)}</li>`).join('')}</ol>` : '<p>Ninguna. La llamada cumple todos los infaltables.</p>'}</div>
   <h2>Detalle por infaltable</h2>
   <table><thead><tr><th>#</th><th>Infaltable</th><th>Estado</th><th>Evidencia en la llamada</th></tr></thead><tbody>${filas}</tbody></table>
   <h2>Resumen</h2><p>${esc(r.resumen)}</p>
@@ -81,7 +82,8 @@ async function guardarExcel(resultados, carpeta, supervisor) {
     { header: '%', key: 'porcentaje', width: 7 },
     { header: 'Respuesta al saludo (s)', key: 'resp', width: 14 },
     { header: 'Pausas largas', key: 'lentas', width: 12 },
-    { header: 'Puntos que faltaron', key: 'faltantes', width: 60 },
+    { header: 'Puntos que faltaron', key: 'faltantes', width: 50 },
+    { header: 'Faltas (detalle)', key: 'faltas', width: 90 },
     ...resultados[0].criterios.map(c => ({ header: c.nombre, key: c.id, width: 14 }))
   ];
   for (const r of resultados) {
@@ -95,14 +97,29 @@ async function guardarExcel(resultados, carpeta, supervisor) {
       porcentaje: r.porcentaje,
       resp: r.tiempoRespuesta,
       lentas: r.pausasLargas,
-      faltantes: r.faltantes.join(', ') || 'Ninguno'
+      faltantes: r.faltantes.join(', ') || 'Ninguno',
+      faltas: r.faltas.map((f, i) => `${i + 1}. ${f.detalle}`).join('\n') || 'Ninguna'
     };
     for (const c of r.criterios) fila[c.id] = c.cumple ? 'Cumple' : 'Falta';
     const row = res.addRow(fila);
+    row.getCell('faltas').alignment = { wrapText: true, vertical: 'top' };
     row.getCell('resultado').font = { bold: true, color: { argb: r.apta ? 'FF1C7C3A' : 'FFC8102E' } };
   }
   res.getRow(1).font = { bold: true };
   res.views = [{ state: 'frozen', ySplit: 1 }];
+
+  const faltas = libro.addWorksheet('Faltas');
+  faltas.columns = [
+    { header: 'Archivo', key: 'archivo', width: 36 },
+    { header: '#', key: 'n', width: 5 },
+    { header: 'Minuto', key: 'minuto', width: 8 },
+    { header: 'Tipo', key: 'tipo', width: 20 },
+    { header: 'Detalle', key: 'detalle', width: 110 }
+  ];
+  for (const r of resultados)
+    r.faltas.forEach((f, i) => faltas.addRow({ archivo: r.archivo, n: i + 1, minuto: mmss(f.tiempo), tipo: f.tipo, detalle: f.detalle }));
+  faltas.getRow(1).font = { bold: true };
+  faltas.getColumn('detalle').alignment = { wrapText: true, vertical: 'top' };
 
   const det = libro.addWorksheet('Detalle');
   det.columns = [

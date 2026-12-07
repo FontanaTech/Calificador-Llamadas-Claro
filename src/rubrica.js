@@ -70,6 +70,6 @@ const CRITERIOS = [
 
 const UMBRAL_APTA_DEFECTO = 12; // calidad: la llamada debe cumplir todos los infaltables
 const SEGUNDOS_RESPUESTA_DEFECTO = 4; // tras el saludo del cliente
-const PAUSA_MAXIMA_DEFECTO = 10; // resto de la llamada
+const PAUSA_MAXIMA_DEFECTO = 5; // resto de la llamada
 
 module.exports = { CRITERIOS, UMBRAL_APTA_DEFECTO, SEGUNDOS_RESPUESTA_DEFECTO, PAUSA_MAXIMA_DEFECTO };

@@ -87,9 +87,10 @@ function esquema() {
       cumple: { type: 'boolean' },
       evidencia: { type: ['string', 'null'] },
       segmento: { type: ['integer', 'null'] },
+      momento_esperado: { type: ['integer', 'null'] },
       observacion: { type: 'string' }
     },
-    required: ['id', 'cumple', 'evidencia', 'segmento', 'observacion'],
+    required: ['id', 'cumple', 'evidencia', 'segmento', 'momento_esperado', 'observacion'],
     additionalProperties: false
   };
   return {
@@ -121,7 +122,8 @@ Reglas:
 - "cumple" es true solo si el ASESOR lo hizo claramente en la llamada.
 - "evidencia": cita textual corta de la transcripción que lo demuestra, o null si no cumple.
 - "segmento": número [n] del segmento donde está la evidencia, o null.
-- "observacion": una frase en español que explique la decisión (si no cumple, qué faltó).
+- "momento_esperado": si NO cumple, número [n] del segmento donde el asesor debió hacerlo (por ejemplo, al presentarse, al informar la deuda o antes de despedirse); null si cumple.
+- "observacion": en español. Si cumple, una frase breve. Si NO cumple, explica con detalle qué faltó exactamente (por ejemplo: dio el valor pero no la referencia de pago; dijo su nombre pero no la casa de cobro; ofreció pagar pero no mencionó canales de autogestión) y qué debió decir el asesor. No incluyas minutos, el programa los agrega.
 - "hablantes": quién habla en cada segmento, en orden: un valor ("asesor" o "cliente") por cada segmento [0] a [${segmentos.length - 1}], exactamente ${segmentos.length} valores. Puede ser llamada entrante o saliente.
 - "nombre_asesor": nombre con que se presenta el asesor, o null.
 - "resumen": 2 o 3 frases sobre cómo fue la llamada.

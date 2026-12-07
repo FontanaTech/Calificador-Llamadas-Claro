@@ -198,7 +198,12 @@
         <div class="medidor"><span style="width:${r.porcentaje}%"></span><i style="left:${(r.umbral / r.total) * 100}%"></i></div>
         <div class="pq">Mínimo para apta: ${r.umbral} · ${r.asesor ? `Asesor: ${esc(r.asesor)} · ` : ''}Duración ${mmss(r.duracion ?? r.transcripcion.at(-1)?.fin)}</div></div>
       </div>
-      <div class="faltan"><b>Puntos que faltaron:</b> ${r.faltantes.length ? esc(r.faltantes.join(' · ')) : 'ninguno, llamada completa.'}</div>
+      <div class="faltan">
+        <b>Faltas encontradas (${r.faltas.length})</b>
+        ${r.faltas.length
+          ? `<ol>${r.faltas.map(f => `<li>${f.tiempo != null ? `<button class="t" data-t="${f.tiempo}">${mmss(f.tiempo)}</button> ` : ''}${esc(f.detalle)}</li>`).join('')}</ol>`
+          : '<p>Ninguna. La llamada cumple todos los infaltables.</p>'}
+      </div>
       ${audio}
       <table class="tabla"><thead><tr><th>#</th><th>Infaltable</th><th>Estado</th><th>Evidencia en la llamada</th></tr></thead><tbody>${filas}</tbody></table>
       <h3>Resumen</h3><p>${esc(r.resumen)}</p>

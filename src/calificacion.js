@@ -1,6 +1,9 @@
 // Arma la calificación final a partir de la transcripción y la evaluación del modelo.
 const { CRITERIOS } = require('./rubrica');
 
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const corto = (t, n = 90) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+
 // Mide los tiempos del asesor:
 // - saludo: segundos entre el saludo del cliente ("Aló") y la primera frase del asesor
 //   (si el asesor habla primero, desde el inicio de la grabación).
@@ -23,7 +26,7 @@ function tiemposRespuesta(segmentos, hablantes) {
 
 function criterioRapidez(c, t, segundosMax, pausaMax) {
   const base = { id: c.id, nombre: c.nombre };
-  if (!t) return { ...base, cumple: false, evidencia: null, tiempo: null, observacion: 'No se pudo identificar cuándo habla el asesor.' };
+  if (!t) return { ...base, cumple: false, evidencia: null, tiempo: null, observacion: 'No se pudo identificar cuándo habla el asesor.', faltas: [{ tipo: 'Respuesta al saludo', tiempo: null, detalle: 'No se pudo identificar cuándo habla el asesor para medir los tiempos de respuesta.' }] };
   const { saludo, respuestas } = t;
   const saludoOk = saludo.espera <= segundosMax;
   const lentas = respuestas.filter(x => x.espera > pausaMax);
@@ -42,12 +45,27 @@ function criterioRapidez(c, t, segundosMax, pausaMax) {
     tiempo = saludo.cliente ? saludo.cliente.inicio : 0;
   } else if (peor) {
     evidencia = `Cliente: “${peor.cliente.texto}” → el asesor tardó ${peor.espera} s`;
-    tiempo = peor.cliente.inicio;
+    tiempo = peor.cliente.fin;
   }
-  return { ...base, cumple: saludoOk && !lentas.length, evidencia, tiempo, observacion: partes.join('; ') + '.' };
+  const faltas = [];
+  if (!saludoOk)
+    faltas.push({
+      tipo: 'Respuesta al saludo',
+      tiempo: saludo.cliente ? saludo.cliente.inicio : 0,
+      detalle: saludo.cliente
+        ? `En el minuto ${mmss(saludo.cliente.inicio)} el cliente saluda («${corto(saludo.cliente.texto)}») y el asesor no contesta en el tiempo estimado: tarda ${saludo.espera} s (máximo ${segundosMax} s).`
+        : `El asesor tarda ${saludo.espera} s desde el inicio de la grabación en tomar la palabra (máximo ${segundosMax} s).`
+    });
+  for (const x of lentas)
+    faltas.push({
+      tipo: 'Falta de fluidez',
+      tiempo: x.cliente.fin,
+      detalle: `Falta de fluidez: en el minuto ${mmss(x.cliente.fin)} el cliente dice «${corto(x.cliente.texto)}» y el asesor demora ${x.espera} s en contestar (máximo ${pausaMax} s).`
+    });
+  return { ...base, cumple: saludoOk && !lentas.length, evidencia, tiempo, observacion: partes.join('; ') + '.', faltas };
 }
 
-function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segundosMax, pausaMax = 10 }) {
+function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segundosMax, pausaMax = 5 }) {
   const { segmentos } = transcripcion;
   const porId = new Map((evaluacion.criterios || []).map(c => [c.id, c]));
   const tiempos = tiemposRespuesta(segmentos, evaluacion.hablantes);
@@ -56,15 +74,24 @@ function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segun
   const criterios = CRITERIOS.map(c => {
     if (c.automatico) return criterioRapidez(c, tiempos, segundosMax, pausaMax);
     const e = porId.get(c.id);
-    if (!e) return { id: c.id, nombre: c.nombre, cumple: false, evidencia: null, tiempo: null, observacion: 'No fue evaluado.' };
+    if (!e) return { id: c.id, nombre: c.nombre, cumple: false, evidencia: null, tiempo: null, observacion: 'No fue evaluado.', faltas: [{ tipo: 'Rúbrica', tiempo: null, detalle: `No se brindó: ${c.nombre}. No fue evaluado.` }] };
     const s = e.segmento != null ? seg(e.segmento) : null;
+    const esperado = !e.cumple && e.momento_esperado != null ? seg(e.momento_esperado) : null;
+    const obs = (e.observacion || '').trim();
     return {
       id: c.id,
       nombre: c.nombre,
       cumple: !!e.cumple,
       evidencia: e.cumple ? e.evidencia : null,
-      tiempo: e.cumple && s ? s.inicio : null,
-      observacion: e.observacion || ''
+      tiempo: e.cumple && s ? s.inicio : esperado ? esperado.inicio : null,
+      observacion: obs,
+      faltas: e.cumple
+        ? []
+        : [{
+            tipo: 'Rúbrica',
+            tiempo: esperado ? esperado.inicio : null,
+            detalle: `No se brindó: ${c.nombre}${esperado ? ` (debió hacerlo hacia el minuto ${mmss(esperado.inicio)})` : ''}.${obs ? ' ' + obs : ''}`
+          }]
     };
   });
 
@@ -83,6 +110,11 @@ function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segun
     apta: cumplidos >= umbral,
     criterios,
     faltantes: criterios.filter(c => !c.cumple).map(c => c.nombre),
+    // Lista detallada: primero las faltas de tiempo en orden de la llamada, después la información de la rúbrica que no se brindó.
+    faltas: [
+      ...criterios.filter(c => c.id === 'contestar_rapido').flatMap(c => c.faltas || []).sort((a, b) => a.tiempo - b.tiempo),
+      ...criterios.filter(c => c.id !== 'contestar_rapido').flatMap(c => c.faltas || []).sort((a, b) => (a.tiempo ?? 1e9) - (b.tiempo ?? 1e9))
+    ],
     resumen: evaluacion.resumen || '',
     recomendaciones: evaluacion.recomendaciones || [],
     transcripcion: segmentos

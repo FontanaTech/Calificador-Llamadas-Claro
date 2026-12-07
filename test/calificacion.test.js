@@ -63,3 +63,21 @@ test('el reporte escapa el texto de la llamada', () => {
   assert.ok(!html.includes('<script>x'));
   assert.ok(html.includes('&lt;b&gt;.wav'));
 });
+
+test('lista detallada de faltas con minuto', () => {
+  const segs = [
+    { n: 0, inicio: 0.5, fin: 1.2, texto: 'Aló' },
+    { n: 1, inicio: 7, fin: 10, texto: 'Buenas tardes, habla Laura de la casa de cobro.' },
+    { n: 2, inicio: 88, fin: 90, texto: '¿Y dónde pago?' },
+    { n: 3, inicio: 97, fin: 100, texto: 'Puede pagar en Mi Claro.' }
+  ];
+  const ev = llm(i => i !== 4);
+  ev.hablantes = ['cliente', 'asesor', 'cliente', 'asesor'];
+  ev.criterios[4].momento_esperado = 1;
+  ev.criterios[4].observacion = 'Dio el valor pero no la referencia.';
+  const r = calificar({ archivo: 'a.wav', duracion: 100, transcripcion: { segmentos: segs }, evaluacion: ev, umbral: 12, segundosMax: 4, pausaMax: 5 });
+  assert.strictEqual(r.faltas.length, 3);
+  assert.match(r.faltas[0].detalle, /minuto 0:00 el cliente saluda .* tarda 5.8 s/);
+  assert.match(r.faltas[1].detalle, /^Falta de fluidez: en el minuto 1:30 .* demora 7 s/);
+  assert.match(r.faltas[2].detalle, /^No se brindó: Referencia de pago y valor a pagar \(debió hacerlo hacia el minuto 0:07\)\. Dio el valor/);
+});

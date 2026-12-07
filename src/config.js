@@ -18,9 +18,10 @@ const DEFECTO = () => ({
   claveCifrada: ''
 });
 
-// Versión 2 de la rúbrica (2026-12-07): calidad pide los 12 infaltables para que la llamada sea apta.
-// A los equipos que ya tenían la configuración anterior se les sube el mínimo una sola vez.
-const VERSION_RUBRICA = 2;
+// Cambios de la rúbrica que se aplican una sola vez a los equipos ya configurados:
+// v2 (2026-12-07): calidad pide los 12 infaltables para que la llamada sea apta.
+// v3 (2026-12-07): pausa máxima de 5 s para contestar al cliente durante la llamada.
+const VERSION_RUBRICA = 3;
 
 function leer() {
   let datos;
@@ -29,8 +30,10 @@ function leer() {
   } catch {
     return { ...DEFECTO(), versionRubrica: VERSION_RUBRICA };
   }
-  if ((datos.versionRubrica || 1) < VERSION_RUBRICA) {
-    datos.umbral = UMBRAL_APTA_DEFECTO;
+  const v = datos.versionRubrica || 1;
+  if (v < VERSION_RUBRICA) {
+    if (v < 2) datos.umbral = UMBRAL_APTA_DEFECTO;
+    if (v < 3) datos.pausaMax = PAUSA_MAXIMA_DEFECTO;
     datos.versionRubrica = VERSION_RUBRICA;
     try { escribir(datos); } catch {}
   }
