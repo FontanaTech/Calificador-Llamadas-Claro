@@ -23,10 +23,15 @@ jobs:
         run: |
           v=$(node -p "require('./package.json').version")
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          activos=$(gh release view "v$v" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          if echo "$activos" | grep -qx latest.yml; then
             echo "publicada=si" >> "$GITHUB_OUTPUT"
             echo "La versión v$v ya existe; no se vuelve a publicar."
           else
+            if [ -n "$activos" ]; then
+              echo "La versión v$v quedó incompleta; se borra y se publica de nuevo."
+              gh release delete "v$v" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            fi
             echo "publicada=no" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@v4
@@ -38,8 +43,16 @@ jobs:
         if: steps.version.outputs.publicada == 'no'
       - run: npm test
         if: steps.version.outputs.publicada == 'no'
-      - name: Construir instalador y publicar en Releases
+      - name: Construir instalador
         if: steps.version.outputs.publicada == 'no'
-        run: npm run release
+        run: npm run dist
+      - name: Publicar en Releases
+        if: steps.version.outputs.publicada == 'no'
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=${{ steps.version.outputs.version }}
+          gh release create "v$v" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Versión $v" --notes "Instalador para Windows del Calificador de Llamadas Claro, versión $v." \
+            dist/*.exe dist/*.blockmap dist/latest.yml
