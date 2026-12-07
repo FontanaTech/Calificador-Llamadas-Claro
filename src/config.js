@@ -17,12 +17,23 @@ const DEFECTO = () => ({
   claveCifrada: ''
 });
 
+// Versión 2 de la rúbrica (2026-12-07): calidad pide los 12 infaltables para que la llamada sea apta.
+// A los equipos que ya tenían la configuración anterior se les sube el mínimo una sola vez.
+const VERSION_RUBRICA = 2;
+
 function leer() {
+  let datos;
   try {
-    return { ...DEFECTO(), ...JSON.parse(fs.readFileSync(archivo(), 'utf8')) };
+    datos = { ...DEFECTO(), ...JSON.parse(fs.readFileSync(archivo(), 'utf8')) };
   } catch {
-    return DEFECTO();
+    return { ...DEFECTO(), versionRubrica: VERSION_RUBRICA };
   }
+  if ((datos.versionRubrica || 1) < VERSION_RUBRICA) {
+    datos.umbral = UMBRAL_APTA_DEFECTO;
+    datos.versionRubrica = VERSION_RUBRICA;
+    try { escribir(datos); } catch {}
+  }
+  return datos;
 }
 
 function escribir(datos) {

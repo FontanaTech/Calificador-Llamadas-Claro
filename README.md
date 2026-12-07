@@ -15,13 +15,13 @@ La primera vez el programa pide:
 - **Nombre del supervisor** (aparece en los reportes).
 - **Clave de Groq**: se crea gratis en <https://console.groq.com/keys>. Se guarda cifrada con el usuario de Windows de ese equipo y nunca se sube a GitHub.
 - **Carpeta de reportes**: por defecto `Documentos\Calificaciones Claro`. Se puede cambiar cuando se quiera.
-- **Mínimo para ser apta** (por defecto 9 de 12) y **segundos máximos para contestar** (por defecto 4).
+- **Mínimo para ser apta** (por defecto 12 de 12: calidad exige todos los infaltables) y **segundos máximos para contestar** (por defecto 4).
 
 Cada persona instala el programa en su equipo y tiene su propia configuración.
 
 ## Rúbrica
 
-Definida en [`src/rubrica.js`](src/rubrica.js). Todos los puntos pesan igual.
+Definida en [`src/rubrica.js`](src/rubrica.js). Todos los puntos pesan igual y, según calidad, la llamada es apta solo si cumple los 12.
 
 | # | Infaltable | Cómo se evalúa |
 |---|---|---|

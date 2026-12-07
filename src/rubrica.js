@@ -68,7 +68,7 @@ const CRITERIOS = [
   }
 ];
 
-const UMBRAL_APTA_DEFECTO = 9; // puntos de 12
+const UMBRAL_APTA_DEFECTO = 12; // calidad: la llamada debe cumplir todos los infaltables
 const SEGUNDOS_RESPUESTA_DEFECTO = 4;
 
 module.exports = { CRITERIOS, UMBRAL_APTA_DEFECTO, SEGUNDOS_RESPUESTA_DEFECTO };

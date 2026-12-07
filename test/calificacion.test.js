@@ -21,6 +21,7 @@ const llm = cumple => ({
 });
 
 test('la rúbrica tiene los 12 infaltables', () => assert.strictEqual(CRITERIOS.length, 12));
+test('por defecto la llamada debe cumplir los 12', () => assert.strictEqual(require('../src/rubrica').UMBRAL_APTA_DEFECTO, 12));
 
 test('mide cada respuesta del asesor después de que habla el cliente', () => {
   const r = tiemposRespuesta(segmentos, HABLANTES);
