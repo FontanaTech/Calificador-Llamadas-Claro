@@ -41,6 +41,9 @@ function traducirError(estado, cuerpo) {
   if (estado === 429) return 'Se alcanzó el límite de uso de Groq. Espere unos minutos o hasta mañana e intente de nuevo.';
   let detalle = '';
   try { detalle = JSON.parse(cuerpo).error.message; } catch { detalle = cuerpo.slice(0, 300); }
+  const bloqueado = /model `([^`]+)` is blocked/i.exec(detalle);
+  if (bloqueado)
+    return `El modelo ${bloqueado[1]} está desactivado en su cuenta de Groq. Actívelo en https://console.groq.com/settings/limits (también openai/gpt-oss-120b) y pulse Reintentar.`;
   return `Groq respondió con error ${estado}: ${detalle}`;
 }
 
