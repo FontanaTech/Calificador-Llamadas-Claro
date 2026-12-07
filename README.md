@@ -25,7 +25,7 @@ Definida en [`src/rubrica.js`](src/rubrica.js). Todos los puntos pesan igual.
 
 | # | Infaltable | Cómo se evalúa |
 |---|---|---|
-| 1 | Contestar rápidamente | Automático: segundos entre que el cliente contesta (o inicia la grabación) y la primera frase del asesor |
+| 1 | Contestar rápidamente | Automático: cada vez que el cliente comenta, pregunta o responde, se miden los segundos hasta que el asesor toma la palabra. Falla si alguna respuesta supera el máximo |
 | 2 | Saludo | Modelo de lenguaje |
 | 3 | Identificación (asesor y casa de cobro) | Modelo de lenguaje |
 | 4 | Política de calidad (grabación de la llamada) | Modelo de lenguaje |

@@ -1,17 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { calificar, tiempoRespuesta } = require('../src/calificacion');
+const { calificar, tiemposRespuesta } = require('../src/calificacion');
 const { CRITERIOS } = require('../src/rubrica');
 const { htmlReporte } = require('../src/reportes');
 
 const segmentos = [
   { n: 0, inicio: 0.5, fin: 1.2, texto: 'Aló, ¿sí?' },
   { n: 1, inicio: 3.0, fin: 8.0, texto: 'Buenas tardes, le habla Laura de la casa de cobro en nombre de Claro.' },
-  { n: 2, inicio: 8.2, fin: 11, texto: 'Le informo que esta llamada es grabada por calidad.' }
+  { n: 2, inicio: 8.2, fin: 11, texto: 'Le informo que esta llamada es grabada por calidad.' },
+  { n: 3, inicio: 11.5, fin: 13, texto: '¿Y cuánto debo?' },
+  { n: 4, inicio: 14, fin: 18, texto: 'Son 189.900 pesos de su plan Hogar.' }
 ];
+const HABLANTES = ['cliente', 'asesor', 'asesor', 'cliente', 'asesor'];
 const llm = cumple => ({
-  primer_turno_asesor: 1,
-  contestacion_cliente: 0,
+  hablantes: HABLANTES,
   nombre_asesor: 'Laura',
   criterios: CRITERIOS.filter(c => !c.automatico).map((c, i) => ({ id: c.id, cumple: cumple(i), evidencia: cumple(i) ? 'x' : null, segmento: cumple(i) ? 1 : null, observacion: 'o' })),
   resumen: 'r',
@@ -20,10 +22,19 @@ const llm = cumple => ({
 
 test('la rúbrica tiene los 12 infaltables', () => assert.strictEqual(CRITERIOS.length, 12));
 
-test('tiempo de respuesta se mide desde que el cliente contesta', () => {
-  assert.strictEqual(tiempoRespuesta(segmentos, { primer_turno_asesor: 1, contestacion_cliente: 0 }), 1.8);
-  assert.strictEqual(tiempoRespuesta(segmentos, { primer_turno_asesor: 1, contestacion_cliente: null }), 3);
-  assert.strictEqual(tiempoRespuesta(segmentos, { primer_turno_asesor: null, contestacion_cliente: null }), null);
+test('mide cada respuesta del asesor después de que habla el cliente', () => {
+  const r = tiemposRespuesta(segmentos, HABLANTES);
+  assert.deepStrictEqual(r.map(x => x.espera), [1.8, 1]);
+  assert.strictEqual(tiemposRespuesta(segmentos, []), null);
+});
+
+test('contestar rápido falla si alguna respuesta supera el máximo', () => {
+  const base = { archivo: 'a.wav', duracion: 60, transcripcion: { segmentos }, umbral: 9, segundosMax: 1.5 };
+  const r = calificar({ ...base, evaluacion: llm(() => true) });
+  const c = r.criterios.find(x => x.id === 'contestar_rapido');
+  assert.strictEqual(c.cumple, false);
+  assert.strictEqual(r.respuestasLentas, 1);
+  assert.strictEqual(r.tiempoRespuesta, 1.8);
 });
 
 test('apta con 9 de 12 y lista siempre lo que faltó', () => {

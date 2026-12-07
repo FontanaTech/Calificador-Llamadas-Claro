@@ -95,14 +95,13 @@ function esquema() {
   return {
     type: 'object',
     properties: {
-      primer_turno_asesor: { type: ['integer', 'null'] },
-      contestacion_cliente: { type: ['integer', 'null'] },
+      hablantes: { type: 'array', items: { type: 'string', enum: ['asesor', 'cliente'] } },
       nombre_asesor: { type: ['string', 'null'] },
       criterios: { type: 'array', items: criterio },
       resumen: { type: 'string' },
       recomendaciones: { type: 'array', items: { type: 'string' } }
     },
-    required: ['primer_turno_asesor', 'contestacion_cliente', 'nombre_asesor', 'criterios', 'resumen', 'recomendaciones'],
+    required: ['hablantes', 'nombre_asesor', 'criterios', 'resumen', 'recomendaciones'],
     additionalProperties: false
   };
 }
@@ -123,8 +122,7 @@ Reglas:
 - "evidencia": cita textual corta de la transcripción que lo demuestra, o null si no cumple.
 - "segmento": número [n] del segmento donde está la evidencia, o null.
 - "observacion": una frase en español que explique la decisión (si no cumple, qué faltó).
-- "primer_turno_asesor": número del primer segmento donde habla el asesor.
-- "contestacion_cliente": número del segmento donde el cliente contesta la llamada (por ejemplo "aló", "buenas") ANTES de que hable el asesor; null si el asesor habla primero.
+- "hablantes": quién habla en cada segmento, en orden: un valor ("asesor" o "cliente") por cada segmento [0] a [${segmentos.length - 1}], exactamente ${segmentos.length} valores. Puede ser llamada entrante o saliente.
 - "nombre_asesor": nombre con que se presenta el asesor, o null.
 - "resumen": 2 o 3 frases sobre cómo fue la llamada.
 - "recomendaciones": hasta 3 acciones concretas para que el asesor mejore (vacío si la llamada fue perfecta).

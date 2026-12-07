@@ -6,7 +6,7 @@ const CRITERIOS = [
     id: 'contestar_rapido',
     nombre: 'Contestar rápidamente',
     descripcion:
-      'El asesor toma la palabra sin demora: se mide en segundos desde que el cliente contesta (o desde el inicio de la grabación si el asesor habla primero).',
+      'Cada vez que el cliente hace un comentario, pregunta o respuesta, el asesor responde sin demora. Se mide en segundos desde que el cliente termina de hablar hasta que el asesor toma la palabra.',
     automatico: true
   },
   {

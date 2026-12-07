@@ -1,35 +1,43 @@
 // Arma la calificación final a partir de la transcripción y la evaluación del modelo.
 const { CRITERIOS } = require('./rubrica');
 
-function tiempoRespuesta(segmentos, evaluacion) {
-  const porN = new Map(segmentos.map(s => [s.n, s]));
-  const asesor = porN.get(evaluacion.primer_turno_asesor);
-  if (!asesor) return null;
-  const cliente = porN.get(evaluacion.contestacion_cliente);
-  const desde = cliente && cliente.n < asesor.n ? cliente.fin : 0;
-  return Math.max(0, Math.round((asesor.inicio - desde) * 10) / 10);
+// Cada vez que el cliente comenta, pregunta o responde, mide cuánto tarda el asesor en tomar la palabra.
+function tiemposRespuesta(segmentos, hablantes) {
+  if (!Array.isArray(hablantes) || !hablantes.length) return null;
+  const r = [];
+  for (let i = 0; i + 1 < segmentos.length && i + 1 < hablantes.length; i++) {
+    if (hablantes[i] === 'cliente' && hablantes[i + 1] === 'asesor') {
+      const espera = Math.max(0, Math.round((segmentos[i + 1].inicio - segmentos[i].fin) * 10) / 10);
+      r.push({ cliente: segmentos[i], asesor: segmentos[i + 1], espera });
+    }
+  }
+  return r;
 }
 
 function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segundosMax }) {
   const { segmentos } = transcripcion;
   const porId = new Map((evaluacion.criterios || []).map(c => [c.id, c]));
-  const segundos = tiempoRespuesta(segmentos, evaluacion);
+  const respuestas = tiemposRespuesta(segmentos, evaluacion.hablantes);
+  const lentas = (respuestas || []).filter(x => x.espera > segundosMax);
+  const peor = (respuestas || []).reduce((m, x) => (!m || x.espera > m.espera ? x : m), null);
   const seg = n => segmentos.find(s => s.n === n);
 
   const criterios = CRITERIOS.map(c => {
     if (c.automatico) {
-      const cumple = segundos != null && segundos <= segundosMax;
-      const s = seg(evaluacion.primer_turno_asesor);
+      if (respuestas == null)
+        return { id: c.id, nombre: c.nombre, cumple: false, evidencia: null, tiempo: null, observacion: 'No se pudo identificar quién habla en la llamada.' };
+      if (!respuestas.length)
+        return { id: c.id, nombre: c.nombre, cumple: true, evidencia: null, tiempo: null, observacion: 'No hubo intervenciones del cliente seguidas de respuesta del asesor para medir.' };
+      const ej = lentas.length ? lentas.reduce((m, x) => (x.espera > m.espera ? x : m)) : peor;
       return {
         id: c.id,
         nombre: c.nombre,
-        cumple,
-        evidencia: s ? s.texto : null,
-        tiempo: s ? s.inicio : null,
-        observacion:
-          segundos == null
-            ? 'No se pudo identificar cuándo habla el asesor por primera vez.'
-            : `El asesor tomó la palabra en ${segundos} s (máximo ${segundosMax} s).`
+        cumple: lentas.length === 0,
+        evidencia: lentas.length ? `Cliente: “${ej.cliente.texto}” → el asesor tardó ${ej.espera} s` : null,
+        tiempo: lentas.length ? ej.cliente.inicio : null,
+        observacion: lentas.length
+          ? `${lentas.length} de ${respuestas.length} respuestas del asesor tardaron más de ${segundosMax} s (la más lenta: ${ej.espera} s).`
+          : `Respondió las ${respuestas.length} intervenciones del cliente en ${segundosMax} s o menos (la más lenta: ${peor.espera} s).`
       };
     }
     const e = porId.get(c.id);
@@ -51,7 +59,8 @@ function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segun
     fecha: new Date().toISOString(),
     duracion,
     asesor: evaluacion.nombre_asesor || null,
-    tiempoRespuesta: segundos,
+    tiempoRespuesta: peor ? peor.espera : null,
+    respuestasLentas: lentas.length,
     cumplidos,
     total: criterios.length,
     porcentaje: Math.round((cumplidos / criterios.length) * 100),
@@ -65,4 +74,4 @@ function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segun
   };
 }
 
-module.exports = { calificar, tiempoRespuesta };
+module.exports = { calificar, tiemposRespuesta };
