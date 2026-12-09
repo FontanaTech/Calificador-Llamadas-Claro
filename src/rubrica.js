@@ -28,7 +28,8 @@ const CRITERIOS = [
   {
     id: 'producto',
     nombre: 'Producto a cobrar (Hogar, Móvil, Equipos)',
-    descripcion: 'El asesor indica qué producto o servicio de Claro tiene la obligación pendiente: Hogar, Móvil o Equipos.'
+    descripcion:
+      'El asesor indica qué producto o servicio de Claro tiene la obligación pendiente: Hogar, Móvil o Equipos (por ejemplo "servicio hogar", "plan móvil", "factura del hogar", "equipo").'
   },
   {
     id: 'referencia_valor',
@@ -60,7 +61,7 @@ const CRITERIOS = [
     id: 'resumen',
     nombre: 'Resumen de lo acordado',
     descripcion:
-      'El asesor confirma o repite lo acordado: por ejemplo la fecha del compromiso de pago, el valor, la referencia de pago o las fechas de corte. Puede hacerlo en cualquier momento después de llegar al acuerdo; no tiene que ser justo antes de la despedida.'
+      'El asesor confirma o repite lo acordado: por ejemplo la fecha del compromiso de pago, el valor, la referencia de pago o las fechas de corte. Puede hacerlo en cualquier momento después de llegar al acuerdo; no tiene que ser justo antes de la despedida. CUMPLE si, después de que el cliente acepta pagar, el asesor vuelve a mencionar la referencia de pago o el valor, o confirma la fecha del pago.'
   },
   {
     id: 'despedida',

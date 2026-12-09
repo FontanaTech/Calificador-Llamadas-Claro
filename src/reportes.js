@@ -28,7 +28,7 @@ function htmlReporte(r, supervisor, marca = { nombre: '' }) {
     .map(
       (c, i) => `<tr class="${c.cumple ? 'si' : 'no'}">
       <td>${i + 1}</td><td><b>${esc(c.nombre)}</b><div class="obs">${esc(c.observacion)}</div></td>
-      <td class="est">${c.cumple ? 'Cumple' : 'Falta'}</td>
+      <td class="est">${c.cumple ? 'Cumple' : 'Falta'}${c.manual ? '<br><small>(corregido)</small>' : ''}</td>
       <td>${c.evidencia ? `“${esc(c.evidencia)}”` : ''}${c.tiempo != null ? ` <span class="t">${mmss(c.tiempo)}</span>` : ''}</td></tr>`
     )
     .join('');
@@ -48,7 +48,7 @@ function htmlReporte(r, supervisor, marca = { nombre: '' }) {
   </style></head><body>
   <h1>Calificación de llamada · Campaña Claro</h1><div style="height:3px;width:64px;background:${acento};margin:6px 0 8px"></div>
   <div class="sub">${marca.nombre ? `${esc(marca.nombre)} · ` : ''}Archivo: ${esc(r.archivo)} · Duración: ${mmss(r.duracion)} · Calificado: ${esc(fechaLocal(r.fecha))}${supervisor ? ` · Supervisor: ${esc(supervisor)}` : ''}${r.asesor ? ` · Asesor: ${esc(r.asesor)}` : ''}</div>
-  <div class="veredicto"><div class="v">${r.apta ? 'APTA' : 'NO APTA'}</div><div class="n">${r.cumplidos} de ${r.total} infaltables (${r.porcentaje} %) · mínimo para apta: ${r.umbral}</div></div>
+  <div class="veredicto"><div class="v">${r.apta ? 'APTA' : 'NO APTA'}</div><div class="n">${r.cumplidos} de ${r.total} infaltables (${r.porcentaje} %) · mínimo para apta: ${r.umbral}${r.correcciones ? `<br><small>Incluye ${r.correcciones} corrección(es) manual(es) del supervisor</small>` : ''}</div></div>
   ${dud.length ? `<p style="background:#fff7d6;padding:8px 12px;border-radius:6px"><b>Revisar escuchando:</b> el audio no se transcribió con claridad en ${dud.map(d => `${mmss(d.inicio)}–${mmss(d.fin)}`).join(', ')}. Las faltas cercanas pueden no ser reales.</p>` : ''}
   <div class="falt"><b>Faltas encontradas (${r.faltas.length})</b>
   ${r.faltas.length ? `<ol>${r.faltas.map(f => `<li>${esc(f.detalle)}</li>`).join('')}</ol>` : '<p>Ninguna. La llamada cumple todos los infaltables.</p>'}</div>
@@ -85,6 +85,7 @@ async function guardarExcel(resultados, carpeta, supervisor) {
     { header: 'Resultado', key: 'resultado', width: 11 },
     { header: 'Cumplidos', key: 'cumplidos', width: 10 },
     { header: '%', key: 'porcentaje', width: 7 },
+    { header: 'Correcciones manuales', key: 'correcciones', width: 12 },
     { header: 'Respuesta al saludo (s)', key: 'resp', width: 14 },
     { header: 'Pausas largas', key: 'lentas', width: 12 },
     { header: 'Puntos que faltaron', key: 'faltantes', width: 50 },
@@ -100,12 +101,13 @@ async function guardarExcel(resultados, carpeta, supervisor) {
       resultado: r.apta ? 'APTA' : 'NO APTA',
       cumplidos: `${r.cumplidos}/${r.total}`,
       porcentaje: r.porcentaje,
+      correcciones: r.correcciones || 0,
       resp: r.tiempoRespuesta,
       lentas: r.pausasLargas,
       faltantes: r.faltantes.join(', ') || 'Ninguno',
       faltas: r.faltas.map((f, i) => `${i + 1}. ${f.detalle}`).join('\n') || 'Ninguna'
     };
-    for (const c of r.criterios) fila[c.id] = c.cumple ? 'Cumple' : 'Falta';
+    for (const c of r.criterios) fila[c.id] = (c.cumple ? 'Cumple' : 'Falta') + (c.manual ? ' (corregido)' : '');
     const row = res.addRow(fila);
     row.getCell('faltas').alignment = { wrapText: true, vertical: 'top' };
     row.getCell('resultado').font = { bold: true, color: { argb: r.apta ? 'FF1C7C3A' : 'FFC8102E' } };
@@ -137,7 +139,7 @@ async function guardarExcel(resultados, carpeta, supervisor) {
   ];
   for (const r of resultados)
     for (const c of r.criterios)
-      det.addRow({ archivo: r.archivo, nombre: c.nombre, estado: c.cumple ? 'Cumple' : 'Falta', evidencia: c.evidencia || '', minuto: mmss(c.tiempo), obs: c.observacion });
+      det.addRow({ archivo: r.archivo, nombre: c.nombre, estado: (c.cumple ? 'Cumple' : 'Falta') + (c.manual ? ' (corregido)' : ''), evidencia: c.evidencia || '', minuto: mmss(c.tiempo), obs: c.observacion });
   det.getRow(1).font = { bold: true };
 
   if (resultados.length === 1) {

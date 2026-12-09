@@ -10,7 +10,8 @@ Programa de escritorio para Windows que califica las llamadas de cobranza de la 
 2. Se arrastran al programa: cada una se transcribe con **Groq (Whisper large-v3)** y se califica con un modelo de lenguaje de Groq.
 3. El programa muestra **Apta / No apta**, una **lista numerada de faltas** con su minuto (respuesta tardía al saludo, falta de fluidez, información de la rúbrica que no se brindó), cuántos infaltables cumplió, **cuáles faltaron** y la frase exacta de la llamada que respalda cada punto (con su minuto).
 4. Un **reproductor fijo** arriba del resultado permite escuchar toda la llamada (pausa, ±5 s, velocidad 1x a 2x) y tiene una marca roja por cada falta: al hacer clic en la marca o en cualquier minuto del reporte, salta a ese momento.
-5. El reporte se descarga en **PDF** o **Excel** en la carpeta configurada. Con varias llamadas, "Excel de todas" genera un consolidado.
+5. Si la calificación automática se equivoca en un punto, el supervisor pulsa **Corregir** en ese infaltable, escribe el motivo y el resultado se recalcula; queda marcado como corrección manual en la pantalla, el PDF y el Excel.
+6. El reporte se descarga en **PDF** o **Excel** en la carpeta configurada. Con varias llamadas, "Excel de todas" genera un consolidado.
 
 ## Instalar
 

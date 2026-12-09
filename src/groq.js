@@ -4,7 +4,7 @@ const { CRITERIOS } = require('./rubrica');
 const BASE = 'https://api.groq.com/openai/v1';
 const MODELO_TRANSCRIPCION = 'whisper-large-v3';
 const MODELO_EVALUACION_DEFECTO = 'openai/gpt-oss-120b';
-const { razonSospecha, sospechosos } = require('./transcripcion');
+const { razonSospecha, sospechosos, palabras } = require('./transcripcion');
 
 class ErrorGroq extends Error {
   constructor(mensaje, estado) {
@@ -63,6 +63,48 @@ async function pedirTranscripcion(clave, p, nombre, temperatura) {
   });
 }
 
+// Recorta un WAV PCM de 16 bits (el que arma renderer/audio.js) entre dos tiempos.
+function recortarWav(buf, desde, hasta) {
+  const b = Buffer.from(buf);
+  if (b.toString('ascii', 0, 4) !== 'RIFF' || b.readUInt16LE(34) !== 16) return null;
+  const tasa = b.readUInt32LE(24);
+  const ini = 44 + Math.max(0, Math.floor(desde * tasa)) * 2;
+  const fin = Math.min(b.length, 44 + Math.floor(hasta * tasa) * 2);
+  if (fin - ini < tasa * 2) return null; // menos de 1 s
+  const datos = b.subarray(ini, fin);
+  const cab = Buffer.from(b.subarray(0, 44));
+  cab.writeUInt32LE(36 + datos.length, 4);
+  cab.writeUInt32LE(datos.length, 40);
+  return Buffer.concat([cab, datos]);
+}
+
+// Whisper a veces se "salta" voz dentro de un tramo largo (escribe 2 o 3 palabras donde se habló 15 segundos).
+// Transcribir ese tramo solo, recortado, suele recuperar lo que se dijo.
+async function rescatarTramos(clave, p, segs, unCanal) {
+  const salida = [];
+  let intentos = 0;
+  for (const s of segs) {
+    if (!razonSospecha(s, unCanal) || intentos >= 8) { salida.push(s); continue; }
+    intentos++;
+    const desde = Math.max(0, s.start - 0.5);
+    const recorte = recortarWav(p.datos, desde, s.end + 0.5);
+    if (!recorte) { salida.push(s); continue; }
+    try {
+      const r = await pedirTranscripcion(clave, { ...p, datos: recorte, nombre: 'tramo.wav' }, 'tramo.wav', 0);
+      const nuevos = (r.segments || [])
+        .filter(x => (x.text || '').trim())
+        .map(x => ({ ...x, start: x.start + desde, end: x.end + desde }));
+      const antes = palabras(s.text || '');
+      const despues = nuevos.reduce((t, x) => t + palabras(x.text), 0);
+      if (despues > antes * 1.5 && despues >= antes + 3) salida.push(...nuevos);
+      else salida.push(s);
+    } catch {
+      salida.push(s);
+    }
+  }
+  return salida;
+}
+
 // partes: [{ datos: ArrayBuffer|Buffer, nombre, tipo, inicio (segundos) }]
 async function transcribir(clave, partes, alProgreso = () => {}) {
   const segmentos = [];
@@ -79,8 +121,9 @@ async function transcribir(clave, partes, alProgreso = () => {}) {
         if (sospechosos(r2.segments, unCanal) < sospechosos(r.segments, unCanal)) r = r2;
       } catch {}
     }
-    textos.push((r.text || '').trim());
-    for (const s of r.segments || []) {
+    const segs = sospechosos(r.segments, unCanal) ? await rescatarTramos(clave, p, r.segments || [], unCanal) : r.segments || [];
+    textos.push(segs.map(x => (x.text || '').trim()).join(' '));
+    for (const s of segs) {
       const texto = (s.text || '').trim();
       if (!texto) continue;
       // Regla habitual de Whisper para silencios: texto inventado donde no hay voz.
@@ -150,7 +193,8 @@ Criterios a evaluar (uno por uno, todos deben aparecer en "criterios" con su id)
 ${lista}
 
 Reglas:
-- "cumple" es true solo si el ASESOR lo hizo claramente en la llamada.
+- "cumple" es true solo si el ASESOR lo hizo claramente en la llamada. Busca en TODA la transcripción: cada punto puede aparecer en cualquier momento, no en un minuto fijo.
+- Nombres de empresas y palabras pueden venir mal escritos por el reconocimiento de voz (por ejemplo "ITBPO" o "Elite BPO", "Oneki" por "Nequi", "admin clara" por "app Mi Claro"): interprétalos por el sentido.
 - Los segmentos marcados [AUDIO NO TRANSCRITO CON CLARIDAD] pueden ocultar lo que se dijo. Si un criterio no aparece en el texto pero pudo decirse en uno de esos tramos, márcalo como no cumplido y en "observacion" escribe que no se pudo verificar porque esa parte del audio no se transcribió con claridad.
 - "evidencia": cita textual corta de la transcripción que lo demuestra, o null si no cumple.
 - "segmento": número [n] del segmento donde está la evidencia, o null.
@@ -194,4 +238,4 @@ async function probarClave(clave) {
   return true;
 }
 
-module.exports = { transcribir, evaluar, probarClave, MODELO_EVALUACION_DEFECTO, MODELO_TRANSCRIPCION, instrucciones };
+module.exports = { recortarWav, transcribir, evaluar, probarClave, MODELO_EVALUACION_DEFECTO, MODELO_TRANSCRIPCION, instrucciones };

@@ -170,8 +170,13 @@
   }
 
   // ---------- Detalle ----------
+  let ultimoPintado = null;
   function pintarDetalle() {
     const ll = llamadas.find(x => x.id === seleccionada);
+    const previo = $('#reproductor');
+    const volverA = previo && ultimoPintado === seleccionada ? previo.currentTime : 0;
+    ultimoPintado = seleccionada;
+    setTimeout(() => { const a = $('#reproductor'); if (a && volverA) a.currentTime = volverA; }, 0);
     const d = $('#detalle');
     if (!ll) return;
     const marcas = ll.estado === 'lista' ? ll.resultado.faltas.filter(f => f.tiempo != null) : [];
@@ -190,7 +195,8 @@
       .map((c, i) => `<tr class="${c.cumple ? 'si' : 'no'}">
         <td class="num">${i + 1}</td>
         <td><b>${esc(c.nombre)}</b><div class="obs">${esc(c.observacion)}</div></td>
-        <td class="est">${c.cumple ? '✓ Cumple' : '✕ Falta'}</td>
+        <td class="est">${c.cumple ? '✓ Cumple' : '✕ Falta'}${c.manual ? '<div class="manual">corregido</div>' : ''}
+          <button class="linkBtn corregir" data-c="${c.id}">${c.manual ? 'Deshacer corrección' : 'Corregir'}</button></td>
         <td>${c.evidencia ? `<q>${esc(c.evidencia)}</q>` : ''}${c.tiempo != null ? ` <button class="t" data-t="${c.tiempo}">${mmss(c.tiempo)}</button>` : ''}</td></tr>`)
       .join('');
     const trans = r.transcripcion
@@ -210,7 +216,8 @@
         <div class="grande">${r.apta ? 'APTA' : 'NO APTA'}</div>
         <div><div class="cuenta">${r.cumplidos} de ${r.total} infaltables</div>
         <div class="medidor"><span style="width:${r.porcentaje}%"></span><i style="left:${(r.umbral / r.total) * 100}%"></i></div>
-        <div class="pq">Mínimo para apta: ${r.umbral} · ${r.asesor ? `Asesor: ${esc(r.asesor)} · ` : ''}Duración ${mmss(r.duracion ?? r.transcripcion.at(-1)?.fin)}</div></div>
+        <div class="pq">Mínimo para apta: ${r.umbral} · ${r.asesor ? `Asesor: ${esc(r.asesor)} · ` : ''}Duración ${mmss(r.duracion ?? r.transcripcion.at(-1)?.fin)}</div>
+        ${r.correcciones ? `<div class="pq manual">Con ${r.correcciones} corrección${r.correcciones === 1 ? '' : 'es'} manual${r.correcciones === 1 ? '' : 'es'} del supervisor</div>` : ''}</div>
       </div>
       ${aviso}
       <div class="faltan">
@@ -226,6 +233,62 @@
     $('#btnDescargar').addEventListener('click', () => descargar([r], `Reporte de ${r.archivo}`));
     iniciarReproductor(ll, marcas);
   }
+
+  // ---------- Corrección manual ----------
+  // El supervisor puede cambiar un infaltable de Falta a Cumple (o al revés) cuando la calificación automática se equivoca.
+  // Queda marcado como corrección manual en la pantalla, el PDF y el Excel.
+  function recalcular(r) {
+    if (!r.faltasOriginales) r.faltasOriginales = r.faltas;
+    const porId = new Map(r.criterios.map(c => [c.id, c]));
+    r.cumplidos = r.criterios.filter(c => c.cumple).length;
+    r.porcentaje = Math.round((r.cumplidos / r.total) * 100);
+    r.apta = r.cumplidos >= r.umbral;
+    r.faltantes = r.criterios.filter(c => !c.cumple).map(c => c.nombre);
+    r.correcciones = r.criterios.filter(c => c.manual).length;
+    const faltas = r.faltasOriginales.filter(f => !f.criterio || !porId.get(f.criterio)?.cumple);
+    for (const c of r.criterios)
+      if (c.manual && !c.cumple && !faltas.some(f => f.criterio === c.id))
+        faltas.push({ criterio: c.id, tipo: 'Corrección del supervisor', tiempo: null, detalle: `No se brindó: ${c.nombre}. Marcado por el supervisor${c.manual.nota ? `: ${c.manual.nota}` : ''}.` });
+    r.faltas = faltas;
+  }
+
+  let corrigiendo = null;
+  $('#detalle').addEventListener('click', e => {
+    const b = e.target.closest('button.corregir');
+    if (!b) return;
+    const ll = llamadas.find(x => x.id === seleccionada);
+    const c = ll?.resultado?.criterios.find(x => x.id === b.dataset.c);
+    if (!c) return;
+    if (c.manual) {
+      c.cumple = c.manual.original;
+      c.observacion = c.manual.observacion;
+      delete c.manual;
+      recalcular(ll.resultado);
+      pintarDetalle();
+      pintarLista();
+      return;
+    }
+    corrigiendo = { ll, c };
+    $('#txtCorregir').textContent = `«${c.nombre}» pasará de ${c.cumple ? 'Cumple a Falta' : 'Falta a Cumple'}.`;
+    $('#notaCorregir').value = '';
+    $('#dlgCorregir').showModal();
+  });
+  $('#formCorregir').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!corrigiendo) return;
+    const { ll, c } = corrigiendo;
+    const nota = $('#notaCorregir').value.trim();
+    c.manual = { original: c.cumple, observacion: c.observacion, nota, por: cfg.supervisor || '', fecha: new Date().toISOString() };
+    c.cumple = !c.cumple;
+    c.observacion = `Corrección manual${cfg.supervisor ? ` de ${cfg.supervisor}` : ''}: ${c.cumple ? 'sí lo hizo' : 'no lo hizo'}${nota ? `. ${nota}` : ''}. (Antes: ${c.manual.original ? 'Cumple' : 'Falta'}. ${c.manual.observacion})`;
+    recalcular(ll.resultado);
+    corrigiendo = null;
+    $('#dlgCorregir').close();
+    pintarDetalle();
+    pintarLista();
+    aviso('Corrección guardada. Descargue el reporte de nuevo para que la incluya.');
+  });
+  $('#btnCancelarCorregir').addEventListener('click', () => { corrigiendo = null; $('#dlgCorregir').close(); });
 
   // ---------- Reproductor ----------
   // Fijo arriba del resultado: permite escuchar toda la llamada y saltar a cada falta (marcas rojas en la línea de tiempo).

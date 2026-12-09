@@ -122,3 +122,5 @@ details summary{cursor:pointer;color:var(--suave)}
 .trans p.dudoso{opacity:.7;text-decoration:underline dotted}
 .quien{font-weight:700}.quien.asesor{color:var(--enlace)}.quien.cliente{color:var(--suave)}
 .linkBtn{background:none;border:0;padding:0;min-height:0;color:var(--enlace);font-weight:600;font-size:12px;text-decoration:underline;cursor:pointer}
+.manual{font-size:12px;color:var(--enlace);font-weight:600}
+.est .linkBtn{display:block;margin-top:4px;font-weight:500}
