@@ -67,8 +67,22 @@ async function transcribir(clave, partes, alProgreso = () => {}) {
   return { texto: textos.join(' '), segmentos, estereo: partes.some(p => p.canal != null), motor: `Deepgram ${MODELO}` };
 }
 
+// Las claves con rol "Default" no pueden leer el proyecto: se prueba transcribiendo medio segundo de silencio.
+function silencioWav() {
+  const tasa = 16000, n = tasa / 2, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(tasa, 24); b.writeUInt32LE(tasa * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+  b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  return b;
+}
+
 async function probarClave(clave) {
-  await peticion(`${BASE}/projects`, { headers: { Authorization: `Token ${clave}` } }, 1);
+  await peticion(`${BASE}/listen?model=${MODELO}&language=es`, {
+    method: 'POST',
+    headers: { Authorization: `Token ${clave}`, 'Content-Type': 'audio/wav' },
+    body: silencioWav()
+  }, 1);
   return true;
 }
 
