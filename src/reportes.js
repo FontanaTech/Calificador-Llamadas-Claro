@@ -32,7 +32,10 @@ function htmlReporte(r, supervisor, marca = { nombre: '' }) {
       <td>${c.evidencia ? `“${esc(c.evidencia)}”` : ''}${c.tiempo != null ? ` <span class="t">${mmss(c.tiempo)}</span>` : ''}</td></tr>`
     )
     .join('');
-  const trans = r.transcripcion.map(s => `<p><span class="t">${mmss(s.inicio)}</span> ${esc(s.texto)}</p>`).join('');
+  const trans = r.transcripcion
+    .map(s => `<p><span class="t">${mmss(s.inicio)}</span> ${s.hablante ? `<b>${s.hablante === 'asesor' ? 'Asesor' : 'Cliente'}:</b> ` : ''}${esc(s.texto)}${s.dudoso ? ' <i class="t">(audio poco claro)</i>' : ''}</p>`)
+    .join('');
+  const dud = r.dudosos || [];
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Calificación</title><style>
   body{font:11px/1.45 "Segoe UI",Arial,sans-serif;color:#1a1a1a;margin:28px}
   h1{font-size:20px;margin:0 0 4px}.sub{color:#555;margin-bottom:14px}
@@ -46,6 +49,7 @@ function htmlReporte(r, supervisor, marca = { nombre: '' }) {
   <h1>Calificación de llamada · Campaña Claro</h1><div style="height:3px;width:64px;background:${acento};margin:6px 0 8px"></div>
   <div class="sub">${marca.nombre ? `${esc(marca.nombre)} · ` : ''}Archivo: ${esc(r.archivo)} · Duración: ${mmss(r.duracion)} · Calificado: ${esc(fechaLocal(r.fecha))}${supervisor ? ` · Supervisor: ${esc(supervisor)}` : ''}${r.asesor ? ` · Asesor: ${esc(r.asesor)}` : ''}</div>
   <div class="veredicto"><div class="v">${r.apta ? 'APTA' : 'NO APTA'}</div><div class="n">${r.cumplidos} de ${r.total} infaltables (${r.porcentaje} %) · mínimo para apta: ${r.umbral}</div></div>
+  ${dud.length ? `<p style="background:#fff7d6;padding:8px 12px;border-radius:6px"><b>Revisar escuchando:</b> el audio no se transcribió con claridad en ${dud.map(d => `${mmss(d.inicio)}–${mmss(d.fin)}`).join(', ')}. Las faltas cercanas pueden no ser reales.</p>` : ''}
   <div class="falt"><b>Faltas encontradas (${r.faltas.length})</b>
   ${r.faltas.length ? `<ol>${r.faltas.map(f => `<li>${esc(f.detalle)}</li>`).join('')}</ol>` : '<p>Ninguna. La llamada cumple todos los infaltables.</p>'}</div>
   <h2>Detalle por infaltable</h2>
@@ -138,8 +142,9 @@ async function guardarExcel(resultados, carpeta, supervisor) {
 
   if (resultados.length === 1) {
     const tr = libro.addWorksheet('Transcripción');
-    tr.columns = [{ header: 'Minuto', key: 'm', width: 8 }, { header: 'Texto', key: 't', width: 110 }];
-    for (const s of resultados[0].transcripcion) tr.addRow({ m: mmss(s.inicio), t: s.texto });
+    tr.columns = [{ header: 'Minuto', key: 'm', width: 8 }, { header: 'Quién', key: 'q', width: 10 }, { header: 'Texto', key: 't', width: 110 }, { header: 'Nota', key: 'n', width: 28 }];
+    for (const s of resultados[0].transcripcion)
+      tr.addRow({ m: mmss(s.inicio), q: s.hablante === 'asesor' ? 'Asesor' : s.hablante === 'cliente' ? 'Cliente' : '', t: s.texto, n: s.dudoso ? 'Audio poco claro: escuchar' : '' });
     tr.getRow(1).font = { bold: true };
   }
 

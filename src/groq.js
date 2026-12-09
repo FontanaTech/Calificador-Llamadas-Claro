@@ -4,9 +4,7 @@ const { CRITERIOS } = require('./rubrica');
 const BASE = 'https://api.groq.com/openai/v1';
 const MODELO_TRANSCRIPCION = 'whisper-large-v3';
 const MODELO_EVALUACION_DEFECTO = 'openai/gpt-oss-120b';
-const VOCABULARIO =
-  'Llamada de cobranza de Claro Colombia. Términos: Claro, casa de cobro, Hogar, Móvil, Equipos, referencia de pago, ' +
-  'valor a pagar, fecha de pago, autogestión, Mi Claro, PSE, llamada grabada, calidad.';
+const { razonSospecha, sospechosos } = require('./transcripcion');
 
 class ErrorGroq extends Error {
   constructor(mensaje, estado) {
@@ -49,6 +47,22 @@ function traducirError(estado, cuerpo) {
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
+// Sin "prompt": darle vocabulario a Whisper le hacía repetir ese texto en vez de transcribir partes de la llamada.
+async function pedirTranscripcion(clave, p, nombre, temperatura) {
+  const form = new FormData();
+  form.append('file', new Blob([p.datos], { type: p.tipo || 'audio/wav' }), p.nombre || nombre);
+  form.append('model', MODELO_TRANSCRIPCION);
+  form.append('language', 'es');
+  form.append('response_format', 'verbose_json');
+  form.append('timestamp_granularities[]', 'segment');
+  form.append('temperature', String(temperatura));
+  return peticion(`${BASE}/audio/transcriptions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${clave}` },
+    body: form
+  });
+}
+
 // partes: [{ datos: ArrayBuffer|Buffer, nombre, tipo, inicio (segundos) }]
 async function transcribir(clave, partes, alProgreso = () => {}) {
   const segmentos = [];
@@ -56,28 +70,35 @@ async function transcribir(clave, partes, alProgreso = () => {}) {
   for (let i = 0; i < partes.length; i++) {
     const p = partes[i];
     alProgreso(i, partes.length);
-    const form = new FormData();
-    form.append('file', new Blob([p.datos], { type: p.tipo || 'audio/wav' }), p.nombre || `parte${i + 1}.wav`);
-    form.append('model', MODELO_TRANSCRIPCION);
-    form.append('language', 'es');
-    form.append('response_format', 'verbose_json');
-    form.append('timestamp_granularities[]', 'segment');
-    form.append('temperature', '0');
-    form.append('prompt', VOCABULARIO);
-    const r = await peticion(`${BASE}/audio/transcriptions`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${clave}` },
-      body: form
-    });
+    let r = await pedirTranscripcion(clave, p, `parte${i + 1}.wav`, 0);
+    // Si quedaron tramos dudosos, se repite una vez con otra temperatura y se queda la mejor versión.
+    const unCanal = p.canal != null;
+    if (sospechosos(r.segments, unCanal)) {
+      try {
+        const r2 = await pedirTranscripcion(clave, p, `parte${i + 1}.wav`, 0.2);
+        if (sospechosos(r2.segments, unCanal) < sospechosos(r.segments, unCanal)) r = r2;
+      } catch {}
+    }
     textos.push((r.text || '').trim());
     for (const s of r.segments || []) {
       const texto = (s.text || '').trim();
       if (!texto) continue;
-      segmentos.push({ inicio: round(s.start + (p.inicio || 0)), fin: round(s.end + (p.inicio || 0)), texto });
+      // Regla habitual de Whisper para silencios: texto inventado donde no hay voz.
+      if (s.no_speech_prob > 0.6 && s.avg_logprob < -1) continue;
+      const razon = razonSospecha(s, unCanal);
+      segmentos.push({
+        inicio: round(s.start + (p.inicio || 0)),
+        fin: round(s.end + (p.inicio || 0)),
+        texto,
+        ...(p.canal != null ? { canal: p.canal } : {}),
+        ...(razon ? { dudoso: razon } : {})
+      });
     }
   }
+  // Con canales separados, se intercalan las frases de los dos lados en orden de tiempo.
+  segmentos.sort((a, b) => a.inicio - b.inicio || a.fin - b.fin);
   segmentos.forEach((s, i) => (s.n = i));
-  return { texto: textos.join(' '), segmentos };
+  return { texto: textos.join(' '), segmentos, estereo: partes.some(p => p.canal != null) };
 }
 
 const round = x => Math.round(x * 10) / 10;
@@ -99,35 +120,43 @@ function esquema() {
   return {
     type: 'object',
     properties: {
+      canal_asesor: { type: ['integer', 'null'] },
       hablantes: { type: 'array', items: { type: 'string', enum: ['asesor', 'cliente'] } },
       nombre_asesor: { type: ['string', 'null'] },
       criterios: { type: 'array', items: criterio },
       resumen: { type: 'string' },
       recomendaciones: { type: 'array', items: { type: 'string' } }
     },
-    required: ['hablantes', 'nombre_asesor', 'criterios', 'resumen', 'recomendaciones'],
+    required: ['canal_asesor', 'hablantes', 'nombre_asesor', 'criterios', 'resumen', 'recomendaciones'],
     additionalProperties: false
   };
 }
 
-function instrucciones(segmentos) {
+function instrucciones(segmentos, estereo) {
   const lista = CRITERIOS.filter(c => !c.automatico)
     .map(c => `- ${c.id}: ${c.nombre}. ${c.descripcion}`)
     .join('\n');
-  const transcripcion = segmentos.map(s => `[${s.n}] (${s.inicio}s-${s.fin}s) ${s.texto}`).join('\n');
+  const transcripcion = segmentos
+    .map(s => `[${s.n}] (${s.inicio}s-${s.fin}s)${s.canal != null ? ` canal ${s.canal}:` : ''}${s.dudoso ? ' [AUDIO NO TRANSCRITO CON CLARIDAD]' : ''} ${s.texto}`)
+    .join('\n');
+  const quien = estereo
+    ? `La grabación tiene dos canales: el asesor habla en uno y el cliente en el otro (canal 0 y canal 1). Decide cuál es el del asesor y ponlo en "canal_asesor" (0 o 1). Deja "hablantes" como lista vacía.`
+    : `La transcripción viene sin separar hablantes: deduce quién habla por el contenido. "canal_asesor" debe ser null. "hablantes": quién habla en cada segmento, en orden: un valor ("asesor" o "cliente") por cada segmento [0] a [${segmentos.length - 1}], exactamente ${segmentos.length} valores.`;
   return `Eres un analista de calidad de un callcenter que hace cobranza para Claro Colombia.
-Evalúa la siguiente llamada contra cada criterio de la rúbrica. La transcripción viene de un reconocimiento de voz sin separar hablantes: deduce quién habla (asesor o cliente) por el contenido. Puede tener errores de transcripción; sé razonable con palabras mal escritas, pero NO des por cumplido algo que no se dijo.
+Evalúa la siguiente llamada contra cada criterio de la rúbrica. La transcripción viene de un reconocimiento de voz y puede tener errores; sé razonable con palabras mal escritas o nombres de empresas mal transcritos, pero NO des por cumplido algo que no se dijo.
+${quien}
 
 Criterios a evaluar (uno por uno, todos deben aparecer en "criterios" con su id):
 ${lista}
 
 Reglas:
 - "cumple" es true solo si el ASESOR lo hizo claramente en la llamada.
+- Los segmentos marcados [AUDIO NO TRANSCRITO CON CLARIDAD] pueden ocultar lo que se dijo. Si un criterio no aparece en el texto pero pudo decirse en uno de esos tramos, márcalo como no cumplido y en "observacion" escribe que no se pudo verificar porque esa parte del audio no se transcribió con claridad.
 - "evidencia": cita textual corta de la transcripción que lo demuestra, o null si no cumple.
 - "segmento": número [n] del segmento donde está la evidencia, o null.
 - "momento_esperado": si NO cumple, número [n] del segmento donde el asesor debió hacerlo (por ejemplo, al presentarse, al informar la deuda o antes de despedirse); null si cumple.
 - "observacion": en español. Si cumple, una frase breve. Si NO cumple, explica con detalle qué faltó exactamente (por ejemplo: dio el valor pero no la referencia de pago; dijo su nombre pero no la casa de cobro; ofreció pagar pero no mencionó canales de autogestión) y qué debió decir el asesor. No incluyas minutos, el programa los agrega.
-- "hablantes": quién habla en cada segmento, en orden: un valor ("asesor" o "cliente") por cada segmento [0] a [${segmentos.length - 1}], exactamente ${segmentos.length} valores. Puede ser llamada entrante o saliente.
+- La llamada puede ser entrante o saliente.
 - "nombre_asesor": nombre con que se presenta el asesor, o null.
 - "resumen": 2 o 3 frases sobre cómo fue la llamada.
 - "recomendaciones": hasta 3 acciones concretas para que el asesor mejore (vacío si la llamada fue perfecta).
@@ -136,11 +165,11 @@ Transcripción:
 ${transcripcion}`;
 }
 
-async function evaluar(clave, segmentos, modelo = MODELO_EVALUACION_DEFECTO) {
+async function evaluar(clave, segmentos, modelo = MODELO_EVALUACION_DEFECTO, estereo = false) {
   const cuerpo = {
     model: modelo,
     temperature: 0,
-    messages: [{ role: 'user', content: instrucciones(segmentos) }],
+    messages: [{ role: 'user', content: instrucciones(segmentos, estereo) }],
     response_format: {
       type: 'json_schema',
       json_schema: { name: 'calificacion_llamada', strict: true, schema: esquema() }

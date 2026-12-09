@@ -81,3 +81,24 @@ test('lista detallada de faltas con minuto', () => {
   assert.match(r.faltas[1].detalle, /^Falta de fluidez: en el minuto 1:30 .* demora 7 s/);
   assert.match(r.faltas[2].detalle, /^No se brindó: Referencia de pago y valor a pagar \(debió hacerlo hacia el minuto 0:07\)\. Dio el valor/);
 });
+
+test('detecta tramos que Whisper no transcribió bien', () => {
+  const { razonSospecha } = require('../src/transcripcion');
+  assert.strictEqual(razonSospecha({ start: 0, end: 30, text: 'Términos de comunicación.' }), 'tramo largo con muy pocas palabras');
+  assert.strictEqual(razonSospecha({ start: 54, end: 84, text: 'Términos de cobranza de Claro Colombia. Términos de cobranza de Claro Colombia.' }), 'tramo largo con muy pocas palabras');
+  assert.strictEqual(razonSospecha({ start: 0, end: 4, text: 'Términos de cobranza de Claro. Términos de cobranza de Claro.' }), 'frase repetida');
+  assert.strictEqual(razonSospecha({ start: 30, end: 40, text: 'Acá nos aparece la factura del plan móvil por 79.800 pesos con la referencia 1728940029.' }), null);
+});
+
+test('con canales separados el hablante sale del canal', () => {
+  const segs = [
+    { n: 0, inicio: 0.2, fin: 1, texto: 'Aló', canal: 1 },
+    { n: 1, inicio: 2.5, fin: 6, texto: 'Buenos días, le habla Juan de Elite BPO.', canal: 0 }
+  ];
+  const ev = llm(() => true);
+  ev.hablantes = [];
+  ev.canal_asesor = 0;
+  const r = calificar({ archivo: 'a.wav', duracion: 6, transcripcion: { segmentos: segs, estereo: true }, evaluacion: ev, umbral: 12, segundosMax: 4, pausaMax: 5 });
+  assert.deepStrictEqual(r.transcripcion.map(s => s.hablante), ['cliente', 'asesor']);
+  assert.strictEqual(r.tiempoRespuesta, 1.5);
+});

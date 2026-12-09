@@ -68,7 +68,12 @@ function criterioRapidez(c, t, segundosMax, pausaMax) {
 function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segundosMax, pausaMax = 5 }) {
   const { segmentos } = transcripcion;
   const porId = new Map((evaluacion.criterios || []).map(c => [c.id, c]));
-  const tiempos = tiemposRespuesta(segmentos, evaluacion.hablantes);
+  // Con canales separados, el hablante sale del canal; si no, de lo que dedujo el modelo.
+  const hablantes =
+    transcripcion.estereo && (evaluacion.canal_asesor === 0 || evaluacion.canal_asesor === 1)
+      ? segmentos.map(s => (s.canal === evaluacion.canal_asesor ? 'asesor' : 'cliente'))
+      : evaluacion.hablantes;
+  const tiempos = tiemposRespuesta(segmentos, hablantes);
   const seg = n => segmentos.find(s => s.n === n);
 
   const criterios = CRITERIOS.map(c => {
@@ -117,7 +122,9 @@ function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segun
     ],
     resumen: evaluacion.resumen || '',
     recomendaciones: evaluacion.recomendaciones || [],
-    transcripcion: segmentos
+    transcripcion: segmentos.map((s, i) => ({ ...s, hablante: hablantes?.[i] || null })),
+    // Tramos donde Whisper no transcribió con claridad: el supervisor debe escucharlos antes de confiar en el resultado.
+    dudosos: segmentos.filter(s => s.dudoso).map(s => ({ inicio: s.inicio, fin: s.fin, razon: s.dudoso }))
   };
 }
 

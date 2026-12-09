@@ -193,7 +193,13 @@
         <td class="est">${c.cumple ? '✓ Cumple' : '✕ Falta'}</td>
         <td>${c.evidencia ? `<q>${esc(c.evidencia)}</q>` : ''}${c.tiempo != null ? ` <button class="t" data-t="${c.tiempo}">${mmss(c.tiempo)}</button>` : ''}</td></tr>`)
       .join('');
-    const trans = r.transcripcion.map(s => `<p data-i="${s.inicio}" data-f="${s.fin}"><button class="t" data-t="${s.inicio}">${mmss(s.inicio)}</button> ${esc(s.texto)}</p>`).join('');
+    const trans = r.transcripcion
+      .map(s => `<p data-i="${s.inicio}" data-f="${s.fin}" class="${s.dudoso ? 'dudoso' : ''}"><button class="t" data-t="${s.inicio}">${mmss(s.inicio)}</button> ${s.hablante ? `<b class="quien ${s.hablante}">${s.hablante === 'asesor' ? 'Asesor' : 'Cliente'}:</b> ` : ''}${esc(s.texto)}</p>`)
+      .join('');
+    const dudosos = r.dudosos || [];
+    const aviso = dudosos.length
+      ? `<div class="avisoDudoso"><b>Revise escuchando:</b> en ${dudosos.length === 1 ? 'un tramo' : `${dudosos.length} tramos`} el audio no se transcribió con claridad (${dudosos.map(d => `<button class="t" data-t="${d.inicio}">${mmss(d.inicio)}–${mmss(d.fin)}</button>`).join(' ')}). Las faltas cercanas a esos minutos pueden no ser reales.</div>`
+      : '';
     d.innerHTML = `
       <div class="cabDet">
         <h2>${esc(r.archivo)}</h2>
@@ -206,6 +212,7 @@
         <div class="medidor"><span style="width:${r.porcentaje}%"></span><i style="left:${(r.umbral / r.total) * 100}%"></i></div>
         <div class="pq">Mínimo para apta: ${r.umbral} · ${r.asesor ? `Asesor: ${esc(r.asesor)} · ` : ''}Duración ${mmss(r.duracion ?? r.transcripcion.at(-1)?.fin)}</div></div>
       </div>
+      ${aviso}
       <div class="faltan">
         <b>Faltas encontradas (${r.faltas.length})</b>
         ${r.faltas.length

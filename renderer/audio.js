@@ -20,6 +20,32 @@
     return buf;
   }
 
+  // true si los dos canales tienen voz y son distintos (no es el mismo sonido copiado en ambos lados).
+  function canalesSeparados(buf) {
+    if (buf.numberOfChannels !== 2) return false;
+    const a = buf.getChannelData(0), b = buf.getChannelData(1);
+    const paso = Math.max(1, Math.floor(a.length / 400000));
+    let sa = 0, sb = 0, sab = 0, n = 0;
+    for (let i = 0; i < a.length; i += paso) { sa += a[i] * a[i]; sb += b[i] * b[i]; sab += a[i] * b[i]; n++; }
+    const ra = Math.sqrt(sa / n), rb = Math.sqrt(sb / n);
+    if (ra < 0.003 || rb < 0.003) return false;
+    return Math.abs(sab / Math.sqrt(sa * sb)) < 0.5;
+  }
+
+  async function aMono16k(buf, canal) {
+    let fuenteBuf = buf;
+    if (canal != null) {
+      fuenteBuf = new AudioBuffer({ length: buf.length, numberOfChannels: 1, sampleRate: buf.sampleRate });
+      fuenteBuf.copyToChannel(buf.getChannelData(canal), 0);
+    }
+    const off = new OfflineAudioContext(1, Math.ceil(buf.duration * TASA), TASA);
+    const fuente = off.createBufferSource();
+    fuente.buffer = fuenteBuf;
+    fuente.connect(off.destination);
+    fuente.start();
+    return (await off.startRendering()).getChannelData(0);
+  }
+
   async function prepararAudio(archivo) {
     const original = await archivo.arrayBuffer();
     let decodificado;
@@ -33,16 +59,22 @@
       return { duracion: null, partes: [{ datos: original, nombre: archivo.name, tipo: archivo.type || 'audio/wav', inicio: 0 }] };
     }
     const duracion = decodificado.duration;
-    const off = new OfflineAudioContext(1, Math.ceil(duracion * TASA), TASA);
-    const fuente = off.createBufferSource();
-    fuente.buffer = decodificado;
-    fuente.connect(off.destination);
-    fuente.start();
-    const mono = (await off.startRendering()).getChannelData(0);
+    // Las grabaciones de la plataforma suelen venir en estéreo con el asesor en un canal y el cliente en el otro.
+    // En ese caso se transcribe cada canal por separado: así se sabe quién habla y los tiempos de respuesta son exactos.
+    const canales = canalesSeparados(decodificado) ? [0, 1] : [null];
     const partes = [];
-    const paso = TROZO_SEG * TASA;
-    for (let i = 0; i < mono.length; i += paso) {
-      partes.push({ datos: wav(mono.subarray(i, i + paso)), nombre: `parte${partes.length + 1}.wav`, tipo: 'audio/wav', inicio: i / TASA });
+    for (const canal of canales) {
+      const mono = await aMono16k(decodificado, canal);
+      const paso = TROZO_SEG * TASA;
+      for (let i = 0; i < mono.length; i += paso) {
+        partes.push({
+          datos: wav(mono.subarray(i, i + paso)),
+          nombre: `${canal == null ? 'mezcla' : 'canal' + (canal + 1)}-parte${Math.floor(i / paso) + 1}.wav`,
+          tipo: 'audio/wav',
+          inicio: i / TASA,
+          canal
+        });
+      }
     }
     return { duracion, partes };
   }

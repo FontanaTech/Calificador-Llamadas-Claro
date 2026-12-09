@@ -1,7 +1,7 @@
 {
   "name": "calificador-llamadas-claro",
   "productName": "Calificador de Llamadas Claro",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Transcribe grabaciones de la campaña Claro con Groq y las califica contra la rúbrica de infaltables.",
   "main": "src/main.js",
   "author": "FontanaTech",

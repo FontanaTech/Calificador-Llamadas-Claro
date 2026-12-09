@@ -117,3 +117,7 @@ details summary{cursor:pointer;color:var(--suave)}
 .toast button.sec{color:var(--bg);border-color:rgba(255,255,255,.35)}
 
 @media (max-width:900px){.cuerpo{grid-template-columns:minmax(0,1fr)}.cola{border-right:0;border-bottom:1px solid var(--linea);max-height:40vh}.detalle{padding:20px}}
+
+.avisoDudoso{padding:12px 16px;border-radius:8px;background:var(--acentoSuave);border:1px solid var(--acento)}
+.trans p.dudoso{opacity:.7;text-decoration:underline dotted}
+.quien{font-weight:700}.quien.asesor{color:var(--enlace)}.quien.cliente{color:var(--suave)}

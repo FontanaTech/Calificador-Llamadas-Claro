@@ -95,7 +95,7 @@ ipcMain.handle('analizar', async (e, { id, archivo, duracion, partes }) => {
   if (!transcripcion.segmentos.length) throw new Error('No se escuchó ninguna voz en la grabación.');
 
   avisar('calificando');
-  const evaluacion = await groq.evaluar(clave, transcripcion.segmentos, cfg.modelo);
+  const evaluacion = await groq.evaluar(clave, transcripcion.segmentos, cfg.modelo, transcripcion.estereo);
   return calificar({ archivo, duracion, transcripcion, evaluacion, umbral: cfg.umbral, segundosMax: cfg.segundosMax, pausaMax: cfg.pausaMax });
 });
 
