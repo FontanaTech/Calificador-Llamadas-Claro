@@ -115,19 +115,37 @@ ipcMain.handle('reporte:abrir', (_e, ruta) => shell.openPath(ruta));
 ipcMain.handle('audio:abrir', (_e, ruta) => (ruta ? shell.openPath(ruta) : 'Sin ruta'));
 
 // ---------- Actualizaciones automáticas desde GitHub ----------
+const PAGINA_DESCARGAS = 'https://github.com/FontanaTech/Calificador-Llamadas-Claro/releases/latest';
+let actualizador = null;
+
 function iniciarActualizaciones() {
   if (!app.isPackaged) return;
   const { autoUpdater } = require('electron-updater');
+  actualizador = autoUpdater;
   // Versiones 0.1–0.2 (solo Elite) se actualizan con latest.yml; desde 0.3 cada marca usa su archivo (elite.yml, contact.yml).
   autoUpdater.channel = MARCA.id;
   autoUpdater.allowDowngrade = false;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  const enviar = (estado, extra = {}) => ventana && ventana.webContents.send('actualizacion', { estado, ...extra });
-  autoUpdater.on('update-available', i => enviar('descargando', { version: i.version }));
+  const enviar = (estado, extra = {}) => ventana && !ventana.isDestroyed() && ventana.webContents.send('actualizacion', { estado, ...extra });
+  autoUpdater.on('checking-for-update', () => enviar('buscando'));
+  autoUpdater.on('update-not-available', () => enviar('aldia', { version: app.getVersion() }));
+  autoUpdater.on('update-available', i => enviar('descargando', { version: i.version, porcentaje: 0 }));
+  autoUpdater.on('download-progress', p => enviar('descargando', { porcentaje: Math.round(p.percent || 0) }));
   autoUpdater.on('update-downloaded', i => enviar('lista', { version: i.version }));
-  autoUpdater.on('error', () => enviar('error'));
+  autoUpdater.on('error', e => enviar('error', { mensaje: String(e?.message || e).split('\n')[0].slice(0, 200) }));
   autoUpdater.checkForUpdates().catch(() => {});
   setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
-  ipcMain.handle('actualizacion:instalar', () => autoUpdater.quitAndInstall());
 }
+
+ipcMain.handle('actualizacion:buscar', async () => {
+  if (!actualizador) return { estado: 'dev' };
+  try {
+    await actualizador.checkForUpdates();
+    return { estado: 'ok' };
+  } catch (e) {
+    return { estado: 'error', mensaje: String(e?.message || e).split('\n')[0].slice(0, 200) };
+  }
+});
+ipcMain.handle('actualizacion:instalar', () => actualizador && actualizador.quitAndInstall());
+ipcMain.handle('actualizacion:descargas', () => shell.openExternal(PAGINA_DESCARGAS));

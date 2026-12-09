@@ -356,16 +356,48 @@
     tAviso = setTimeout(() => (t.hidden = true), ruta ? 9000 : 4000);
   }
 
-  window.api.alActualizar(({ estado, version }) => {
+  // ---------- Actualizaciones ----------
+  let tAct;
+  function avisoAct(html, ocultarEn) {
     const a = $('#avisoAct');
-    if (estado === 'descargando') { a.textContent = `Descargando la versión ${version}…`; a.hidden = false; }
+    a.innerHTML = html;
+    a.hidden = false;
+    clearTimeout(tAct);
+    if (ocultarEn) tAct = setTimeout(() => (a.hidden = true), ocultarEn);
+  }
+  let pedidoManual = false;
+  window.api.alActualizar(({ estado, version, porcentaje, mensaje }) => {
+    if (estado === 'buscando' && pedidoManual) avisoAct('<span>Buscando actualizaciones…</span>');
+    if (estado === 'aldia') {
+      if (pedidoManual) avisoAct(`<span>Ya tiene la última versión (${esc(version)}).</span>`, 5000);
+      pedidoManual = false;
+    }
+    if (estado === 'descargando')
+      avisoAct(`<span>Descargando la nueva versión${version ? ` ${esc(version)}` : ''}… ${porcentaje ? `${porcentaje} %` : ''}</span>`);
     if (estado === 'lista') {
-      a.innerHTML = `<span>La versión ${esc(version)} está lista. Se instalará al cerrar el programa.</span> <button id="btnActualizar" class="peq">Reiniciar ahora</button>`;
-      a.hidden = false;
+      pedidoManual = false;
+      avisoAct(`<span>La versión ${esc(version)} está lista. Se instalará al cerrar el programa.</span> <button id="btnActualizar" class="peq">Reiniciar e instalar ahora</button>`);
       $('#btnActualizar').addEventListener('click', () => {
         if (ocupado && !window.confirm('Hay llamadas en proceso. ¿Reiniciar de todos modos?')) return;
         window.api.instalarActualizacion();
       });
+    }
+    if (estado === 'error' && pedidoManual) {
+      pedidoManual = false;
+      avisoAct(`<span>No se pudo buscar la actualización: ${esc(mensaje)}</span> <button id="btnDescargasErr" class="peq">Descargar manualmente</button>`);
+      $('#btnDescargasErr').addEventListener('click', () => window.api.abrirDescargas());
+    }
+  });
+  $('#btnBuscarAct').addEventListener('click', async () => {
+    $('#dlgConfig').close();
+    pedidoManual = true;
+    avisoAct('<span>Buscando actualizaciones…</span>');
+    const r = await window.api.buscarActualizacion();
+    if (r.estado === 'dev') { pedidoManual = false; avisoAct('<span>Las actualizaciones solo funcionan en el programa instalado.</span>', 5000); }
+    if (r.estado === 'error') {
+      pedidoManual = false;
+      avisoAct(`<span>No se pudo buscar la actualización: ${esc(r.mensaje)}</span> <button id="btnDescargasErr" class="peq">Descargar manualmente</button>`);
+      $('#btnDescargasErr').addEventListener('click', () => window.api.abrirDescargas());
     }
   });
 

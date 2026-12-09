@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('api', {
   abrirAudio: archivo => ipcRenderer.invoke('audio:abrir', webUtils.getPathForFile(archivo)),
   tema: t => ipcRenderer.invoke('tema', t),
   instalarActualizacion: () => ipcRenderer.invoke('actualizacion:instalar'),
+  buscarActualizacion: () => ipcRenderer.invoke('actualizacion:buscar'),
+  abrirDescargas: () => ipcRenderer.invoke('actualizacion:descargas'),
   alProgreso: fn => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   alActualizar: fn => ipcRenderer.on('actualizacion', (_e, d) => fn(d))
 });
