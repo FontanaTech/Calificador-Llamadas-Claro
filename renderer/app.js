@@ -32,10 +32,8 @@
     $('#cfgPausa').value = cfg.pausaMax;
     $('#cfgModelo').value = cfg.modelo;
     $('#cfgMotor').value = cfg.motor || 'groq';
-    $('#cfgClaveDg').value = '';
-    $('#cfgClaveDg').placeholder = cfg.tieneClaveDeepgram ? 'Guardada. Escriba una nueva solo para cambiarla' : 'Clave de console.deepgram.com';
-    $('#estadoClaveDg').textContent = cfg.tieneClaveDeepgram ? '' : 'Cree una cuenta en deepgram.com (trae crédito gratis) y cree una API key.';
-    $('#filaDeepgram').hidden = $('#cfgMotor').value !== 'deepgram';
+    clavesNuevas = {};
+    mostrarMotor();
     $('#errConfig').hidden = true;
     $('#btnCancelar').hidden = !cfg.tieneClave;
     $('#dlgConfig').showModal();
@@ -53,18 +51,36 @@
     const r = await window.api.probarClave($('#cfgClave').value);
     $('#estadoClave').textContent = r.ok ? 'La clave funciona.' : r.error;
   });
-  $('#cfgMotor').addEventListener('change', () => { $('#filaDeepgram').hidden = $('#cfgMotor').value !== 'deepgram'; });
-  $('#btnProbarDg').addEventListener('click', async () => {
-    $('#estadoClaveDg').textContent = 'Probando…';
-    const r = await window.api.probarClave($('#cfgClaveDg').value, 'deepgram');
-    $('#estadoClaveDg').textContent = r.ok ? 'La clave funciona.' : r.error;
+  const MOTOR = {
+    deepgram: { nombre: 'Deepgram', ayuda: 'Cree una cuenta en console.deepgram.com (trae crédito gratis) y cree una API key.' },
+    elevenlabs: { nombre: 'ElevenLabs', ayuda: 'En elevenlabs.io: perfil → API Keys → crear clave con permiso "Speech to Text".' }
+  };
+  let clavesNuevas = {};
+  let motorVisible = null;
+  function mostrarMotor() {
+    if (motorVisible && $('#cfgClaveMotor').value.trim()) clavesNuevas[motorVisible] = $('#cfgClaveMotor').value.trim();
+    const m = $('#cfgMotor').value;
+    motorVisible = MOTOR[m] ? m : null;
+    $('#filaMotor').hidden = !motorVisible;
+    if (!motorVisible) return;
+    const tiene = cfg.clavesMotor?.[m];
+    $('#lblClaveMotor').textContent = `Clave de ${MOTOR[m].nombre}`;
+    $('#cfgClaveMotor').value = clavesNuevas[m] || '';
+    $('#cfgClaveMotor').placeholder = tiene ? 'Guardada. Escriba una nueva solo para cambiarla' : `Clave de ${MOTOR[m].nombre}`;
+    $('#estadoClaveMotor').textContent = tiene ? '' : MOTOR[m].ayuda;
+  }
+  $('#cfgMotor').addEventListener('change', mostrarMotor);
+  $('#btnProbarMotor').addEventListener('click', async () => {
+    $('#estadoClaveMotor').textContent = 'Probando…';
+    const r = await window.api.probarClave($('#cfgClaveMotor').value, $('#cfgMotor').value);
+    $('#estadoClaveMotor').textContent = r.ok ? 'La clave funciona.' : r.error;
   });
   $('#formConfig').addEventListener('submit', async e => {
     e.preventDefault();
     const clave = $('#cfgClave').value.trim();
-    const claveDeepgram = $('#cfgClaveDg').value.trim();
     const motor = $('#cfgMotor').value;
-    if (motor === 'deepgram' && !claveDeepgram && !cfg.tieneClaveDeepgram) return mostrarErrorConfig('Falta la clave de Deepgram.');
+    if (motorVisible && $('#cfgClaveMotor').value.trim()) clavesNuevas[motorVisible] = $('#cfgClaveMotor').value.trim();
+    if (MOTOR[motor] && !clavesNuevas[motor] && !cfg.clavesMotor?.[motor]) return mostrarErrorConfig(`Falta la clave de ${MOTOR[motor].nombre}.`);
     if (!clave && !cfg.tieneClave) return mostrarErrorConfig('Falta la clave de Groq.');
     if (!$('#cfgSupervisor').value.trim()) return mostrarErrorConfig('Escriba el nombre del supervisor.');
     $('#btnGuardar').disabled = true;
@@ -73,14 +89,14 @@
         const r = await window.api.probarClave(clave);
         if (!r.ok) return mostrarErrorConfig(r.error);
       }
-      if (claveDeepgram) {
-        const r = await window.api.probarClave(claveDeepgram, 'deepgram');
-        if (!r.ok) return mostrarErrorConfig(r.error);
+      for (const [m, c] of Object.entries(clavesNuevas)) {
+        const r = await window.api.probarClave(c, m);
+        if (!r.ok) return mostrarErrorConfig(`${MOTOR[m].nombre}: ${r.error}`);
       }
       await window.api.guardarConfig({
         supervisor: $('#cfgSupervisor').value,
         clave,
-        claveDeepgram,
+        clavesMotor: clavesNuevas,
         motor,
         carpeta: $('#cfgCarpeta').value,
         umbral: Number($('#cfgUmbral').value),

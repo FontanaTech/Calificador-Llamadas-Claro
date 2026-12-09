@@ -70,15 +70,16 @@
     <label>Motor de transcripción
       <select id="cfgMotor">
         <option value="groq">Groq Whisper (gratis)</option>
-        <option value="deepgram">Deepgram Nova-3 (más preciso en llamadas)</option>
+        <option value="elevenlabs">ElevenLabs Scribe</option>
+        <option value="deepgram">Deepgram Nova-3</option>
       </select>
     </label>
-    <label id="filaDeepgram">Clave de Deepgram
+    <label id="filaMotor"><span id="lblClaveMotor">Clave</span>
       <div class="fila">
-        <input id="cfgClaveDg" type="password" autocomplete="off">
-        <button type="button" id="btnProbarDg" class="sec">Probar</button>
+        <input id="cfgClaveMotor" type="password" autocomplete="off">
+        <button type="button" id="btnProbarMotor" class="sec">Probar</button>
       </div>
-      <small id="estadoClaveDg"></small>
+      <small id="estadoClaveMotor"></small>
     </label>
     <label>Carpeta de reportes
       <div class="fila">

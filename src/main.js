@@ -3,7 +3,8 @@ const path = require('path');
 const fs = require('fs/promises');
 const config = require('./config');
 const groq = require('./groq');
-const deepgram = require('./deepgram');
+const MOTORES = { groq, deepgram: require('./deepgram'), elevenlabs: require('./elevenlabs') };
+const NOMBRE_MOTOR = { groq: 'Groq', deepgram: 'Deepgram', elevenlabs: 'ElevenLabs' };
 const { calificar } = require('./calificacion');
 const reportes = require('./reportes');
 const { ajustarConVoz } = require('./transcripcion');
@@ -74,8 +75,8 @@ ipcMain.handle('config:abrirCarpeta', async () => {
 });
 ipcMain.handle('config:probarClave', async (_e, clave, servicio) => {
   try {
-    if (servicio === 'deepgram') await deepgram.probarClave((clave || '').trim() || config.clave('claveDeepgramCifrada'));
-    else await groq.probarClave((clave || '').trim() || config.clave());
+    const m = MOTORES[servicio] ? servicio : 'groq';
+    await MOTORES[m].probarClave((clave || '').trim() || config.clave(config.CAMPO_CLAVE[m]));
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e.message };
@@ -89,12 +90,12 @@ ipcMain.handle('analizar', async (e, { id, archivo, duracion, partes, voz }) => 
   const cfg = config.leer();
   const avisar = (etapa, extra = {}) => e.sender.send('progreso', { id, etapa, ...extra });
 
-  const usarDeepgram = cfg.motor === 'deepgram';
-  const claveDg = usarDeepgram ? config.clave('claveDeepgramCifrada') : '';
-  if (usarDeepgram && !claveDg) throw new Error('Falta la clave de Deepgram. Agréguela en Configuración.');
+  const motor = MOTORES[cfg.motor] ? cfg.motor : 'groq';
+  const claveMotor = config.clave(config.CAMPO_CLAVE[motor]);
+  if (!claveMotor) throw new Error(`Falta la clave de ${NOMBRE_MOTOR[motor]}. Agréguela en Configuración.`);
   avisar('transcribiendo', { parte: 0, partes: partes.length });
-  const transcripcion = await (usarDeepgram ? deepgram : groq).transcribir(
-    usarDeepgram ? claveDg : clave,
+  const transcripcion = await MOTORES[motor].transcribir(
+    claveMotor,
     partes.map(p => ({ ...p, datos: Buffer.from(p.datos) })),
     (i, n) => avisar('transcribiendo', { parte: i + 1, partes: n })
   );
