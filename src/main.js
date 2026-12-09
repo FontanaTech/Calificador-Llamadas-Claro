@@ -5,6 +5,7 @@ const config = require('./config');
 const groq = require('./groq');
 const { calificar } = require('./calificacion');
 const reportes = require('./reportes');
+const { ajustarConVoz } = require('./transcripcion');
 
 let ventana;
 
@@ -80,7 +81,7 @@ ipcMain.handle('config:probarClave', async (_e, clave) => {
 });
 
 // ---------- Análisis ----------
-ipcMain.handle('analizar', async (e, { id, archivo, duracion, partes }) => {
+ipcMain.handle('analizar', async (e, { id, archivo, duracion, partes, voz }) => {
   const clave = config.clave();
   if (!clave) throw new Error('Falta la clave de Groq. Agréguela en Configuración.');
   const cfg = config.leer();
@@ -93,6 +94,9 @@ ipcMain.handle('analizar', async (e, { id, archivo, duracion, partes }) => {
     (i, n) => avisar('transcribiendo', { parte: i + 1, partes: n })
   );
   if (!transcripcion.segmentos.length) throw new Error('No se escuchó ninguna voz en la grabación.');
+  ajustarConVoz(transcripcion.segmentos, voz);
+  if (!transcripcion.segmentos.length) throw new Error('No se escuchó ninguna voz en la grabación.');
+  transcripcion.voz = voz || null;
 
   avisar('calificando');
   const evaluacion = await groq.evaluar(clave, transcripcion.segmentos, cfg.modelo, transcripcion.estereo);

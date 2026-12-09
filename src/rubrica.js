@@ -59,7 +59,8 @@ const CRITERIOS = [
   {
     id: 'resumen',
     nombre: 'Resumen de lo acordado',
-    descripcion: 'Antes de cerrar, el asesor resume lo acordado (valor, fecha y/o medio de pago).'
+    descripcion:
+      'El asesor confirma o repite lo acordado: por ejemplo la fecha del compromiso de pago, el valor, la referencia de pago o las fechas de corte. Puede hacerlo en cualquier momento después de llegar al acuerdo; no tiene que ser justo antes de la despedida.'
   },
   {
     id: 'despedida',

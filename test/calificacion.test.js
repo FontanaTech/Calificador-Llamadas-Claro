@@ -29,7 +29,7 @@ test('mide la respuesta al Aló y las pausas del resto de la llamada', () => {
   assert.deepStrictEqual(t.respuestas.map(x => x.espera), [1]);
   assert.strictEqual(tiemposRespuesta(segmentos, []), null);
   const asesorPrimero = tiemposRespuesta(segmentos, ['asesor', 'asesor', 'asesor', 'cliente', 'asesor']);
-  assert.strictEqual(asesorPrimero.saludo.espera, 0.5);
+  assert.strictEqual(asesorPrimero.saludo, null);
 });
 
 test('contestar rápido: 4 s tras el Aló y sin pausas largas después', () => {
@@ -101,4 +101,24 @@ test('con canales separados el hablante sale del canal', () => {
   const r = calificar({ archivo: 'a.wav', duracion: 6, transcripcion: { segmentos: segs, estereo: true }, evaluacion: ev, umbral: 12, segundosMax: 4, pausaMax: 5 });
   assert.deepStrictEqual(r.transcripcion.map(s => s.hablante), ['cliente', 'asesor']);
   assert.strictEqual(r.tiempoRespuesta, 1.5);
+});
+
+test('estéreo: la espera se mide con la voz real del asesor, no con los tiempos de Whisper', () => {
+  const { ajustarConVoz } = require('../src/transcripcion');
+  const segs = [
+    { n: 0, canal: 1, inicio: 0, fin: 2, texto: 'Sí, señor.' },
+    { n: 1, canal: 0, inicio: 9, fin: 13, texto: 'Buenas tardes, me comunico con la señora Heidi.' },
+    { n: 2, canal: 0, inicio: 20, fin: 27, texto: 'Le informo que la llamada está siendo grabada.' },
+    { n: 3, canal: 1, inicio: 21.5, fin: 27.5, texto: 'Sí, señor.' },
+    { n: 4, canal: 1, inicio: 20, fin: 22, texto: 'Sí, señor.' },
+    { n: 5, canal: 0, inicio: 27, fin: 32, texto: 'Acá nos aparece la factura del plan móvil.' }
+  ];
+  const voz = [[[9.4, 12.3], [20.1, 22.0], [22.7, 28.0], [28.5, 34.7]], [[13.6, 14.3], [21.2, 22.6]]];
+  ajustarConVoz(segs, voz);
+  assert.ok(!segs.some(s => s.inicio === 0), 'quita la frase inventada sobre el tono inicial');
+  assert.strictEqual(segs.filter(s => s.texto === 'Sí, señor.').length, 1, 'quita la frase repetida');
+  const h = segs.map(s => (s.canal === 0 ? 'asesor' : 'cliente'));
+  const t = tiemposRespuesta(segs, h, voz[0]);
+  assert.strictEqual(t.saludo, null);
+  assert.ok(t.respuestas[0].espera < 1, `espera ${t.respuestas[0].espera}`);
 });

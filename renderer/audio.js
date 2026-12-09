@@ -46,6 +46,46 @@
     return (await off.startRendering()).getChannelData(0);
   }
 
+  // Detecta en qué momentos hay voz en un canal (tramos de 20 ms con energía sobre el ruido de fondo).
+  // Sirve para medir los tiempos de respuesta con el audio real y no con los tiempos aproximados de Whisper.
+  function tramosDeVoz(mono) {
+    const marco = TASA * 0.02;
+    const rms = [];
+    for (let i = 0; i + marco <= mono.length; i += marco) {
+      let s = 0;
+      for (let j = i; j < i + marco; j++) s += mono[j] * mono[j];
+      rms.push(Math.sqrt(s / marco));
+    }
+    if (!rms.length) return [];
+    const orden = [...rms].sort((a, b) => a - b);
+    const pct = p => orden[Math.min(orden.length - 1, Math.floor(p * orden.length))];
+    const umbral = Math.max(pct(0.1) * 6, pct(0.9) * 0.1, 0.002);
+    const tramos = [];
+    let ini = null;
+    rms.forEach((r, i) => {
+      const t = i * 0.02;
+      if (r > umbral && ini == null) ini = t;
+      if (r <= umbral && ini != null) { tramos.push([ini, t]); ini = null; }
+    });
+    if (ini != null) tramos.push([ini, rms.length * 0.02]);
+    const unidos = [];
+    for (const [a, b] of tramos) {
+      if (unidos.length && a - unidos.at(-1)[1] < 0.3) unidos.at(-1)[1] = b;
+      else unidos.push([a, b]);
+    }
+    // Un tono (timbre, pitido de conexión) tiene volumen casi constante; la voz sube y baja. Los tonos no cuentan como voz.
+    const esTono = ([a, b]) => {
+      const v = rms.slice(Math.round(a / 0.02), Math.round(b / 0.02));
+      if (b - a < 0.3 || v.length < 5) return false;
+      const m = v.reduce((x, y) => x + y, 0) / v.length;
+      const d = Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / v.length);
+      return d / m < 0.25;
+    };
+    return unidos
+      .filter(t => t[1] - t[0] >= 0.1 && !esTono(t))
+      .map(([a, b]) => [Math.round(a * 100) / 100, Math.round(b * 100) / 100]);
+  }
+
   async function prepararAudio(archivo) {
     const original = await archivo.arrayBuffer();
     let decodificado;
@@ -63,8 +103,10 @@
     // En ese caso se transcribe cada canal por separado: así se sabe quién habla y los tiempos de respuesta son exactos.
     const canales = canalesSeparados(decodificado) ? [0, 1] : [null];
     const partes = [];
+    const voz = [];
     for (const canal of canales) {
       const mono = await aMono16k(decodificado, canal);
+      if (canal != null) voz[canal] = tramosDeVoz(mono);
       const paso = TROZO_SEG * TASA;
       for (let i = 0; i < mono.length; i += paso) {
         partes.push({
@@ -76,7 +118,7 @@
         });
       }
     }
-    return { duracion, partes };
+    return { duracion, partes, voz: canales[0] == null ? null : voz };
   }
 
   window.prepararAudio = prepararAudio;

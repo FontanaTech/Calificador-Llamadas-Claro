@@ -112,8 +112,8 @@
         ll.etapa = 'Preparando audio';
         actualizar(ll);
         try {
-          const { duracion, partes } = await window.prepararAudio(ll.archivo);
-          ll.resultado = await window.api.analizar({ id: ll.id, archivo: ll.nombre, duracion, partes });
+          const { duracion, partes, voz } = await window.prepararAudio(ll.archivo);
+          ll.resultado = await window.api.analizar({ id: ll.id, archivo: ll.nombre, duracion, partes, voz });
           ll.estado = 'lista';
         } catch (err) {
           ll.estado = 'error';

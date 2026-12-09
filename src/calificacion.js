@@ -5,21 +5,30 @@ const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2
 const corto = (t, n = 90) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
 
 // Mide los tiempos del asesor:
-// - saludo: segundos entre el saludo del cliente ("Aló") y la primera frase del asesor
-//   (si el asesor habla primero, desde el inicio de la grabación).
+// - saludo: segundos entre el saludo del cliente ("Aló") y la primera frase del asesor.
+//   Si en la grabación el asesor habla primero, no hay saludo del cliente que medir.
 // - respuestas: después del saludo, cuánto tarda el asesor cada vez que el cliente comenta, pregunta o responde.
-function tiemposRespuesta(segmentos, hablantes) {
+// vozAsesor (grabaciones estéreo): tramos reales de voz del canal del asesor; con ellos la espera se mide
+// hasta que el asesor de verdad vuelve a sonar, no hasta el inicio aproximado de la siguiente frase de Whisper.
+function tiemposRespuesta(segmentos, hablantes, vozAsesor = null) {
   if (!Array.isArray(hablantes) || !hablantes.length) return null;
   const n = Math.min(segmentos.length, hablantes.length);
   const a = hablantes.slice(0, n).indexOf('asesor');
   if (a < 0) return null;
   const r1 = x => Math.max(0, Math.round(x * 10) / 10);
+  const espera = (cliente, asesor) => {
+    if (Array.isArray(vozAsesor) && vozAsesor.length) {
+      const t = vozAsesor.find(([, b]) => b > cliente.fin);
+      if (t) return r1(t[0] - cliente.fin);
+    }
+    return r1(asesor.inicio - cliente.fin);
+  };
   const clienteAntes = a > 0 ? segmentos[a - 1] : null;
-  const saludo = { cliente: clienteAntes, asesor: segmentos[a], espera: r1(segmentos[a].inicio - (clienteAntes ? clienteAntes.fin : 0)) };
+  const saludo = clienteAntes ? { cliente: clienteAntes, asesor: segmentos[a], espera: espera(clienteAntes, segmentos[a]) } : null;
   const respuestas = [];
   for (let i = a + 1; i + 1 < n; i++) {
     if (hablantes[i] === 'cliente' && hablantes[i + 1] === 'asesor')
-      respuestas.push({ cliente: segmentos[i], asesor: segmentos[i + 1], espera: r1(segmentos[i + 1].inicio - segmentos[i].fin) });
+      respuestas.push({ cliente: segmentos[i], asesor: segmentos[i + 1], espera: espera(segmentos[i], segmentos[i + 1]) });
   }
   return { saludo, respuestas };
 }
@@ -28,21 +37,21 @@ function criterioRapidez(c, t, segundosMax, pausaMax) {
   const base = { id: c.id, nombre: c.nombre };
   if (!t) return { ...base, cumple: false, evidencia: null, tiempo: null, observacion: 'No se pudo identificar cuándo habla el asesor.', faltas: [{ tipo: 'Respuesta al saludo', tiempo: null, detalle: 'No se pudo identificar cuándo habla el asesor para medir los tiempos de respuesta.' }] };
   const { saludo, respuestas } = t;
-  const saludoOk = saludo.espera <= segundosMax;
+  const saludoOk = !saludo || saludo.espera <= segundosMax;
   const lentas = respuestas.filter(x => x.espera > pausaMax);
   const peor = lentas.reduce((m, x) => (!m || x.espera > m.espera ? x : m), null);
   const partes = [
-    saludo.cliente
+    saludo
       ? `Respondió al saludo del cliente en ${saludo.espera} s (máximo ${segundosMax} s)`
-      : `Tomó la palabra a los ${saludo.espera} s de iniciar la grabación (máximo ${segundosMax} s)`,
+      : 'El asesor inició la conversación; no hay saludo del cliente que medir',
     lentas.length
       ? `${lentas.length} pausa(s) de más de ${pausaMax} s durante la llamada (la más larga: ${peor.espera} s)`
       : `llamada fluida, sin pausas de más de ${pausaMax} s`
   ];
   let evidencia = null, tiempo = null;
   if (!saludoOk) {
-    evidencia = saludo.cliente ? `Cliente: “${saludo.cliente.texto}” → el asesor tardó ${saludo.espera} s` : `El asesor habló a los ${saludo.espera} s`;
-    tiempo = saludo.cliente ? saludo.cliente.inicio : 0;
+    evidencia = `Cliente: “${saludo.cliente.texto}” → el asesor tardó ${saludo.espera} s`;
+    tiempo = saludo.cliente.inicio;
   } else if (peor) {
     evidencia = `Cliente: “${peor.cliente.texto}” → el asesor tardó ${peor.espera} s`;
     tiempo = peor.cliente.fin;
@@ -51,10 +60,8 @@ function criterioRapidez(c, t, segundosMax, pausaMax) {
   if (!saludoOk)
     faltas.push({
       tipo: 'Respuesta al saludo',
-      tiempo: saludo.cliente ? saludo.cliente.inicio : 0,
-      detalle: saludo.cliente
-        ? `En el minuto ${mmss(saludo.cliente.inicio)} el cliente saluda («${corto(saludo.cliente.texto)}») y el asesor no contesta en el tiempo estimado: tarda ${saludo.espera} s (máximo ${segundosMax} s).`
-        : `El asesor tarda ${saludo.espera} s desde el inicio de la grabación en tomar la palabra (máximo ${segundosMax} s).`
+      tiempo: saludo.cliente.inicio,
+      detalle: `En el minuto ${mmss(saludo.cliente.inicio)} el cliente saluda («${corto(saludo.cliente.texto)}») y el asesor no contesta en el tiempo estimado: tarda ${saludo.espera} s (máximo ${segundosMax} s).`
     });
   for (const x of lentas)
     faltas.push({
@@ -73,7 +80,11 @@ function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segun
     transcripcion.estereo && (evaluacion.canal_asesor === 0 || evaluacion.canal_asesor === 1)
       ? segmentos.map(s => (s.canal === evaluacion.canal_asesor ? 'asesor' : 'cliente'))
       : evaluacion.hablantes;
-  const tiempos = tiemposRespuesta(segmentos, hablantes);
+  const vozAsesor =
+    transcripcion.estereo && Array.isArray(transcripcion.voz) && (evaluacion.canal_asesor === 0 || evaluacion.canal_asesor === 1)
+      ? transcripcion.voz[evaluacion.canal_asesor]
+      : null;
+  const tiempos = tiemposRespuesta(segmentos, hablantes, vozAsesor);
   const seg = n => segmentos.find(s => s.n === n);
 
   const criterios = CRITERIOS.map(c => {
@@ -106,7 +117,7 @@ function calificar({ archivo, duracion, transcripcion, evaluacion, umbral, segun
     fecha: new Date().toISOString(),
     duracion,
     asesor: evaluacion.nombre_asesor || null,
-    tiempoRespuesta: tiempos ? tiempos.saludo.espera : null,
+    tiempoRespuesta: tiempos?.saludo ? tiempos.saludo.espera : null,
     pausasLargas: tiempos ? tiempos.respuestas.filter(x => x.espera > pausaMax).length : null,
     cumplidos,
     total: criterios.length,
