@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs/promises');
 const config = require('./config');
 const groq = require('./groq');
+const deepgram = require('./deepgram');
 const { calificar } = require('./calificacion');
 const reportes = require('./reportes');
 const { ajustarConVoz } = require('./transcripcion');
@@ -71,9 +72,10 @@ ipcMain.handle('config:abrirCarpeta', async () => {
   await fs.mkdir(carpeta, { recursive: true });
   return shell.openPath(carpeta);
 });
-ipcMain.handle('config:probarClave', async (_e, clave) => {
+ipcMain.handle('config:probarClave', async (_e, clave, servicio) => {
   try {
-    await groq.probarClave((clave || '').trim() || config.clave());
+    if (servicio === 'deepgram') await deepgram.probarClave((clave || '').trim() || config.clave('claveDeepgramCifrada'));
+    else await groq.probarClave((clave || '').trim() || config.clave());
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e.message };
@@ -87,9 +89,12 @@ ipcMain.handle('analizar', async (e, { id, archivo, duracion, partes, voz }) => 
   const cfg = config.leer();
   const avisar = (etapa, extra = {}) => e.sender.send('progreso', { id, etapa, ...extra });
 
+  const usarDeepgram = cfg.motor === 'deepgram';
+  const claveDg = usarDeepgram ? config.clave('claveDeepgramCifrada') : '';
+  if (usarDeepgram && !claveDg) throw new Error('Falta la clave de Deepgram. Agréguela en Configuración.');
   avisar('transcribiendo', { parte: 0, partes: partes.length });
-  const transcripcion = await groq.transcribir(
-    clave,
+  const transcripcion = await (usarDeepgram ? deepgram : groq).transcribir(
+    usarDeepgram ? claveDg : clave,
     partes.map(p => ({ ...p, datos: Buffer.from(p.datos) })),
     (i, n) => avisar('transcribiendo', { parte: i + 1, partes: n })
   );

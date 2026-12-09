@@ -31,6 +31,11 @@
     $('#cfgSegundos').value = cfg.segundosMax;
     $('#cfgPausa').value = cfg.pausaMax;
     $('#cfgModelo').value = cfg.modelo;
+    $('#cfgMotor').value = cfg.motor || 'groq';
+    $('#cfgClaveDg').value = '';
+    $('#cfgClaveDg').placeholder = cfg.tieneClaveDeepgram ? 'Guardada. Escriba una nueva solo para cambiarla' : 'Clave de console.deepgram.com';
+    $('#estadoClaveDg').textContent = cfg.tieneClaveDeepgram ? '' : 'Cree una cuenta en deepgram.com (trae crédito gratis) y cree una API key.';
+    $('#filaDeepgram').hidden = $('#cfgMotor').value !== 'deepgram';
     $('#errConfig').hidden = true;
     $('#btnCancelar').hidden = !cfg.tieneClave;
     $('#dlgConfig').showModal();
@@ -48,9 +53,18 @@
     const r = await window.api.probarClave($('#cfgClave').value);
     $('#estadoClave').textContent = r.ok ? 'La clave funciona.' : r.error;
   });
+  $('#cfgMotor').addEventListener('change', () => { $('#filaDeepgram').hidden = $('#cfgMotor').value !== 'deepgram'; });
+  $('#btnProbarDg').addEventListener('click', async () => {
+    $('#estadoClaveDg').textContent = 'Probando…';
+    const r = await window.api.probarClave($('#cfgClaveDg').value, 'deepgram');
+    $('#estadoClaveDg').textContent = r.ok ? 'La clave funciona.' : r.error;
+  });
   $('#formConfig').addEventListener('submit', async e => {
     e.preventDefault();
     const clave = $('#cfgClave').value.trim();
+    const claveDeepgram = $('#cfgClaveDg').value.trim();
+    const motor = $('#cfgMotor').value;
+    if (motor === 'deepgram' && !claveDeepgram && !cfg.tieneClaveDeepgram) return mostrarErrorConfig('Falta la clave de Deepgram.');
     if (!clave && !cfg.tieneClave) return mostrarErrorConfig('Falta la clave de Groq.');
     if (!$('#cfgSupervisor').value.trim()) return mostrarErrorConfig('Escriba el nombre del supervisor.');
     $('#btnGuardar').disabled = true;
@@ -59,9 +73,15 @@
         const r = await window.api.probarClave(clave);
         if (!r.ok) return mostrarErrorConfig(r.error);
       }
+      if (claveDeepgram) {
+        const r = await window.api.probarClave(claveDeepgram, 'deepgram');
+        if (!r.ok) return mostrarErrorConfig(r.error);
+      }
       await window.api.guardarConfig({
         supervisor: $('#cfgSupervisor').value,
         clave,
+        claveDeepgram,
+        motor,
         carpeta: $('#cfgCarpeta').value,
         umbral: Number($('#cfgUmbral').value),
         segundosMax: Number($('#cfgSegundos').value),

@@ -67,6 +67,19 @@
       </div>
       <small id="estadoClave"></small>
     </label>
+    <label>Motor de transcripción
+      <select id="cfgMotor">
+        <option value="groq">Groq Whisper (gratis)</option>
+        <option value="deepgram">Deepgram Nova-3 (más preciso en llamadas)</option>
+      </select>
+    </label>
+    <label id="filaDeepgram">Clave de Deepgram
+      <div class="fila">
+        <input id="cfgClaveDg" type="password" autocomplete="off">
+        <button type="button" id="btnProbarDg" class="sec">Probar</button>
+      </div>
+      <small id="estadoClaveDg"></small>
+    </label>
     <label>Carpeta de reportes
       <div class="fila">
         <input id="cfgCarpeta" readonly>

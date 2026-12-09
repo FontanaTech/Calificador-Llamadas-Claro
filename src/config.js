@@ -15,7 +15,9 @@ const DEFECTO = () => ({
   segundosMax: SEGUNDOS_RESPUESTA_DEFECTO,
   pausaMax: PAUSA_MAXIMA_DEFECTO,
   modelo: MODELO_EVALUACION_DEFECTO,
-  claveCifrada: ''
+  motor: 'groq',
+  claveCifrada: '',
+  claveDeepgramCifrada: ''
 });
 
 // Cambios de la rúbrica que se aplican una sola vez a los equipos ya configurados:
@@ -45,8 +47,10 @@ function escribir(datos) {
   fs.writeFileSync(archivo(), JSON.stringify(datos, null, 2));
 }
 
-function clave() {
-  const c = leer().claveCifrada;
+const MOTORES = ['groq', 'deepgram'];
+
+function clave(campo = 'claveCifrada') {
+  const c = leer()[campo];
   if (!c) return '';
   try {
     return safeStorage.decryptString(Buffer.from(c, 'base64'));
@@ -57,8 +61,8 @@ function clave() {
 
 // Lo que ve la pantalla: nunca incluye la clave, solo si existe.
 function publica() {
-  const { claveCifrada, ...resto } = leer();
-  return { ...resto, tieneClave: !!clave() };
+  const { claveCifrada, claveDeepgramCifrada, ...resto } = leer();
+  return { ...resto, tieneClave: !!clave(), tieneClaveDeepgram: !!clave('claveDeepgramCifrada') };
 }
 
 function guardar(cambios) {
@@ -68,10 +72,14 @@ function guardar(cambios) {
   if (Number.isInteger(cambios.umbral) && cambios.umbral >= 1 && cambios.umbral <= 12) nuevo.umbral = cambios.umbral;
   if (typeof cambios.pausaMax === 'number' && cambios.pausaMax > 0 && cambios.pausaMax <= 60) nuevo.pausaMax = cambios.pausaMax;
   if (typeof cambios.segundosMax === 'number' && cambios.segundosMax > 0 && cambios.segundosMax <= 30) nuevo.segundosMax = cambios.segundosMax;
-  if (typeof cambios.clave === 'string' && cambios.clave.trim()) {
-    if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows no permite cifrar la clave en este equipo.');
-    nuevo.claveCifrada = safeStorage.encryptString(cambios.clave.trim()).toString('base64');
+  if (MOTORES.includes(cambios.motor)) nuevo.motor = cambios.motor;
+  for (const [k, campo] of [['clave', 'claveCifrada'], ['claveDeepgram', 'claveDeepgramCifrada']]) {
+    if (typeof cambios[k] === 'string' && cambios[k].trim()) {
+      if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows no permite cifrar la clave en este equipo.');
+      nuevo[campo] = safeStorage.encryptString(cambios[k].trim()).toString('base64');
+    }
   }
+  if (nuevo.motor === 'deepgram' && !nuevo.claveDeepgramCifrada) nuevo.motor = 'groq';
   if (!nuevo.modelo) nuevo.modelo = MODELO_EVALUACION_DEFECTO;
   escribir(nuevo);
   return publica();

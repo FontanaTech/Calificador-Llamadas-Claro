@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   guardarConfig: cambios => ipcRenderer.invoke('config:guardar', cambios),
   elegirCarpeta: () => ipcRenderer.invoke('config:elegirCarpeta'),
   abrirCarpeta: () => ipcRenderer.invoke('config:abrirCarpeta'),
-  probarClave: clave => ipcRenderer.invoke('config:probarClave', clave),
+  probarClave: (clave, servicio) => ipcRenderer.invoke('config:probarClave', clave, servicio),
   analizar: datos => ipcRenderer.invoke('analizar', datos),
   guardarReporte: (resultados, formato) => ipcRenderer.invoke('reporte:guardar', { resultados, formato }),
   mostrarReporte: ruta => ipcRenderer.invoke('reporte:mostrar', ruta),
